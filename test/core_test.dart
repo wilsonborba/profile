@@ -8,6 +8,7 @@ import 'package:profile/core/logs.dart';
 import 'package:profile/core/settings.dart';
 import 'package:profile/core/utils/api_envelope.dart';
 import 'package:profile/core/utils/version_loader.dart';
+import 'package:profile/dal/remote/version_loader.dart';
 
 void main() {
   group('ProfileSettings and endpoint path invariants', () {
@@ -101,6 +102,13 @@ void main() {
             isFalse,
             reason: '${entity.path} must not contain private LAN IPs',
           );
+          if (dirPath == 'lib/core') {
+            expect(
+              content.contains('package:http/'),
+              isFalse,
+              reason: '${entity.path} must not perform remote HTTP I/O in core/',
+            );
+          }
         }
       }
     });

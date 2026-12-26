@@ -4,23 +4,28 @@ import 'package:flutter/material.dart';
 import 'core/settings.dart';
 import 'domain/models/user_profile.dart';
 import 'domain/services/profile_controller.dart';
+import 'presentation/frontend/handlers/profile_portal_handler.dart';
 import 'presentation/frontend/widgets/bootstrap/profile_bootstrap_screen.dart';
 
 /// Root Flutter application for `profile.asodya.com`.
 ///
 /// Wires [AsodyaTheme] dark and light palettes directly to [ProfileController]
-/// preferences and renders the Auth-First bootstrap screen with zero landing page.
+/// preferences and renders the Auth-First portal with zero landing page.
 class ProfileApp extends StatefulWidget {
   const ProfileApp({
     super.key,
     this.controller,
     this.launchUri,
     this.origin,
+    this.initialSection,
+    this.avatarImageProviderOverride,
   });
 
   final ProfileController? controller;
   final Uri? launchUri;
   final String? origin;
+  final ProfileSection? initialSection;
+  final ImageProvider? avatarImageProviderOverride;
 
   @override
   State<ProfileApp> createState() => _ProfileAppState();
@@ -72,6 +77,8 @@ class _ProfileAppState extends State<ProfileApp> {
             controller: _controller,
             launchUri: widget.launchUri,
             origin: widget.origin,
+            initialSection: widget.initialSection,
+            avatarImageProviderOverride: widget.avatarImageProviderOverride,
           ),
         );
       },
