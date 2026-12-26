@@ -8,10 +8,25 @@ import 'browser_platform_stub.dart'
 typedef AesCbcEncryptFn =
     Future<Uint8List> Function(Uint8List key, Uint8List iv, Uint8List data);
 
-/// Platform abstraction for browser cookies, navigation, origin, and Web Crypto.
+/// Raw file selected from the browser file input dialog.
+class PickedBrowserFile {
+  PickedBrowserFile({
+    required Uint8List bytes,
+    required this.fileName,
+    this.contentType,
+  }) : bytes = Uint8List.fromList(bytes);
+
+  final Uint8List bytes;
+  final String fileName;
+  final String? contentType;
+}
+
+/// Platform abstraction for browser cookies, navigation, external links,
+/// file picking, origin, and Web Crypto.
 ///
 /// The web runtime uses `package:web` (`document.cookie`, `window.location`,
-/// `window.history`, `window.crypto.subtle`). Unit tests inject fakes directly.
+/// `window.open`, `window.history`, `window.crypto.subtle`, `HTMLInputElement`).
+/// Unit and widget tests inject fakes directly.
 class ProfileBrowserPlatform {
   const ProfileBrowserPlatform({
     required this.readCookie,
@@ -21,6 +36,8 @@ class ProfileBrowserPlatform {
     required this.redirectTo,
     required this.replaceHistoryPath,
     required this.aesCbcEncrypt,
+    this.openExternalUri = _defaultOpenExternalUri,
+    this.pickAvatarFile = _defaultPickAvatarFile,
   });
 
   final String? Function(String name) readCookie;
@@ -30,7 +47,13 @@ class ProfileBrowserPlatform {
   final Future<void> Function(Uri uri, {bool replace}) redirectTo;
   final void Function(String path) replaceHistoryPath;
   final AesCbcEncryptFn aesCbcEncrypt;
+  final void Function(Uri uri, {bool newTab}) openExternalUri;
+  final Future<PickedBrowserFile?> Function() pickAvatarFile;
 
   /// Creates the default runtime [ProfileBrowserPlatform] for the active target.
   factory ProfileBrowserPlatform.runtime() => impl.createRuntimeBrowserPlatform();
+
+  static void _defaultOpenExternalUri(Uri uri, {bool newTab = true}) {}
+
+  static Future<PickedBrowserFile?> _defaultPickAvatarFile() async => null;
 }

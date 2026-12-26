@@ -333,9 +333,13 @@ void main() {
   });
 
   group('ProfileApp Auth-First widget bootstrap', () {
-    testWidgets('renders authenticated stub wired to AsodyaTheme, original logo, and Rule 29 footer', (
+    testWidgets('renders authenticated portal wired to AsodyaWorkspaceShell, original logo, and Rule 29 version stamp', (
       WidgetTester tester,
     ) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
       final MockClient mockHttp = MockClient((http.Request request) async {
         if (request.url.path == '/version.json') {
           return http.Response(
@@ -399,28 +403,29 @@ void main() {
       await tester.pumpWidget(ProfileApp(controller: controller));
       await tester.pumpAndSettle();
 
-      expect(find.text('Profile'), findsOneWidget);
+      expect(find.byType(AsodyaWorkspaceShell), findsOneWidget);
+      expect(find.text('Profile'), findsWidgets);
       expect(find.textContaining('Asodya Profile'), findsNothing);
       expect(find.text('Alex Costa'), findsOneWidget);
       expect(find.text('alex@asodya.com'), findsOneWidget);
       expect(find.text('Avatar active'), findsOneWidget);
-      expect(find.text('Legal consent current'), findsOneWidget);
-      expect(find.byType(AsodyaLogo), findsOneWidget);
 
       final MaterialApp app = tester.widget<MaterialApp>(
         find.byType(MaterialApp),
       );
       expect(app.themeMode, ThemeMode.dark);
 
-      final AsodyaLogo logo = tester.widget<AsodyaLogo>(find.byType(AsodyaLogo));
+      final AsodyaLogo logo = tester.widget<AsodyaLogo>(
+        find.byType(AsodyaLogo).first,
+      );
       expect(logo.app, AsodyaAppId.profile);
       expect(logo.resolvedAssetPath, AsodyaAppId.mainLogoAsset);
 
-      final AsodyaVersionLabel versionLabel = tester.widget<AsodyaVersionLabel>(
-        find.byKey(const Key('profile-footer-version')),
+      final AsodyaVersionLabel sidebarVersion = tester.widget<AsodyaVersionLabel>(
+        find.byKey(AsodyaWorkspaceShell.versionLabelKey),
       );
       expect(
-        versionLabel.formattedText,
+        sidebarVersion.formattedText,
         'v1.0.0 \u00B7 2026-12-27 04:00:00 ICT',
       );
     });
@@ -428,6 +433,10 @@ void main() {
     testWidgets('renders Auth-First sign-in redirect fallback with zero landing page when signed out', (
       WidgetTester tester,
     ) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
       final List<Uri> redirects = <Uri>[];
       final MockClient mockHttp = MockClient((http.Request request) async {
         if (request.url.path == '/version.json') {
@@ -459,9 +468,18 @@ void main() {
       await tester.pumpWidget(ProfileApp(controller: controller));
       await tester.pumpAndSettle();
 
+      expect(find.byType(AsodyaEmptyState), findsOneWidget);
       expect(find.text('Sign in required'), findsOneWidget);
       expect(find.text('Sign In'), findsOneWidget);
       expect(redirects.single.toString(), 'https://auth.asodya.com/login');
+
+      final AsodyaVersionLabel gateVersion = tester.widget<AsodyaVersionLabel>(
+        find.byKey(const Key('profile-footer-version')),
+      );
+      expect(
+        gateVersion.formattedText,
+        matches(RegExp(r'^v\d+\.\d+\.\d+ \u00B7 \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} ICT$')),
+      );
     });
   });
 }

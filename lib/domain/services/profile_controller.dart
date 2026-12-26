@@ -13,6 +13,7 @@ import '../../dal/remote/gateway_http_client.dart';
 import '../../dal/remote/http_client_factory.dart';
 import '../../dal/remote/legal_consent_api_client.dart';
 import '../../dal/remote/profile_api_client.dart';
+import '../../dal/remote/version_loader.dart';
 import '../models/auth_session.dart';
 import '../models/avatar_models.dart';
 import '../models/legal_consent_status.dart';
@@ -95,6 +96,7 @@ class ProfileController extends ChangeNotifier {
   bool _isUpdatingLegal = false;
   bool _hasBootstrapped = false;
   ApiException? _lastError;
+  ApiMessage? _lastFeedbackMessage;
   List<ProfileValidationError> _validationErrors =
       const <ProfileValidationError>[];
   int _avatarVersion = 0;
@@ -109,6 +111,7 @@ class ProfileController extends ChangeNotifier {
   bool get isUpdatingLegal => _isUpdatingLegal;
   bool get hasBootstrapped => _hasBootstrapped;
   ApiException? get lastError => _lastError;
+  ApiMessage? get lastFeedbackMessage => _lastFeedbackMessage;
   List<ProfileValidationError> get validationErrors => _validationErrors;
   int get avatarVersion => _avatarVersion;
 
@@ -118,6 +121,16 @@ class ProfileController extends ChangeNotifier {
 
   /// Asodya v3 `minimal3dMode` preference synced with the user profile.
   bool get effectiveMinimal3dMode => _profile?.minimal3dMode ?? false;
+
+  /// Base shared avatar endpoint URI under `/user/avatar/v1/{user_uuid_id}`
+  /// for the signed-in account, or null when unauthenticated.
+  Uri? get baseAvatarEndpointUri {
+    final UserProfile? current = _profile;
+    if (current == null || current.userUuidId.trim().isEmpty) {
+      return null;
+    }
+    return _profileRepository.avatarUri(current.userUuidId);
+  }
 
   /// Resolved shared avatar URL under `/user/avatar/v1/{user_uuid_id}`, or null.
   Uri? get currentAvatarUri {
@@ -137,11 +150,22 @@ class ProfileController extends ChangeNotifier {
     );
   }
 
+  /// Opens an external Asodya URL via the active browser platform adapter.
+  void openExternalUri(Uri uri, {bool newTab = true}) {
+    _browserPlatform.openExternalUri(uri, newTab: newTab);
+  }
+
+  /// Opens the browser file dialog for avatar upload selection.
+  Future<PickedBrowserFile?> pickAvatarFile() {
+    return _browserPlatform.pickAvatarFile();
+  }
+
   /// Bootstraps version metadata, optional `/sync` exchange token, profile,
   /// and legal consent status.
   Future<void> bootstrap({Uri? launchUri, String? origin}) async {
     _hasBootstrapped = true;
     _lastError = null;
+    _lastFeedbackMessage = null;
     _validationErrors = const <ProfileValidationError>[];
     _session = const AuthSessionState.checking();
     _isLoadingProfile = true;
@@ -174,6 +198,7 @@ class ProfileController extends ChangeNotifier {
   /// Refreshes both profile and legal consent state for the current session.
   Future<void> refresh() async {
     _lastError = null;
+    _lastFeedbackMessage = null;
     _validationErrors = const <ProfileValidationError>[];
     _isLoadingProfile = true;
     notifyListeners();
@@ -183,6 +208,7 @@ class ProfileController extends ChangeNotifier {
   /// Validates [patch] client-side and applies `PATCH /user/profile/v1/`.
   Future<bool> updateProfile(UserProfilePatch patch) async {
     _lastError = null;
+    _lastFeedbackMessage = null;
     _validationErrors = const <ProfileValidationError>[];
 
     if (patch.isEmpty) {
@@ -209,6 +235,10 @@ class ProfileController extends ChangeNotifier {
         email: updated.email,
         displayName: updated.displayName,
       );
+      _lastFeedbackMessage = const ApiMessage(
+        code: 'profile_updated',
+        text: 'Profile changes saved.',
+      );
       return true;
     } on ApiException catch (err) {
       if (err.isUnauthorized) {
@@ -223,9 +253,21 @@ class ProfileController extends ChangeNotifier {
     }
   }
 
+  /// Toggles between Light and Dark theme mode and persists via `PATCH /user/profile/v1/`.
+  Future<bool> toggleThemeMode({required bool currentlyDark}) {
+    final ProfileThemeMode nextMode =
+        currentlyDark ? ProfileThemeMode.light : ProfileThemeMode.dark;
+    return updateProfile(
+      UserProfilePatch(
+        themeMode: PatchField<String>.value(nextMode.apiValue),
+      ),
+    );
+  }
+
   /// Validates and uploads an avatar image via `POST /user/avatar/v1/`.
   Future<AvatarUploadResult?> uploadAvatar(AvatarUploadPayload payload) async {
     _lastError = null;
+    _lastFeedbackMessage = null;
     _validationErrors = const <ProfileValidationError>[];
 
     final ProfileValidationError? validationError =
@@ -255,6 +297,10 @@ class ProfileController extends ChangeNotifier {
         );
       }
       _avatarVersion++;
+      _lastFeedbackMessage = const ApiMessage(
+        code: 'avatar_uploaded',
+        text: 'Shared avatar updated across all Asodya apps.',
+      );
       return result;
     } on ApiException catch (err) {
       if (err.isUnauthorized) {
@@ -272,6 +318,7 @@ class ProfileController extends ChangeNotifier {
   /// Deletes the authenticated user's avatar via `DELETE /user/avatar/v1/`.
   Future<AvatarDeleteResult?> deleteAvatar() async {
     _lastError = null;
+    _lastFeedbackMessage = null;
     _validationErrors = const <ProfileValidationError>[];
     _isUploadingAvatar = true;
     notifyListeners();
@@ -289,6 +336,10 @@ class ProfileController extends ChangeNotifier {
         );
       }
       _avatarVersion++;
+      _lastFeedbackMessage = const ApiMessage(
+        code: 'avatar_removed',
+        text: 'Shared avatar removed.',
+      );
       return result;
     } on ApiException catch (err) {
       if (err.isUnauthorized) {
@@ -305,6 +356,7 @@ class ProfileController extends ChangeNotifier {
 
   /// Refreshes legal consent status via `GET /apps/domain/v1/legal/status`.
   Future<void> refreshLegalStatus() async {
+    _lastError = null;
     _isUpdatingLegal = true;
     notifyListeners();
     try {
@@ -326,6 +378,7 @@ class ProfileController extends ChangeNotifier {
     LegalDocumentType documentType,
   ) async {
     _lastError = null;
+    _lastFeedbackMessage = null;
     _isUpdatingLegal = true;
     notifyListeners();
 
@@ -336,6 +389,10 @@ class ProfileController extends ChangeNotifier {
           _legalStatus ??
           LegalConsentStatus(documents: const <String, LegalDocumentConsent>{});
       _legalStatus = existing.withUpdatedDocument(accepted);
+      _lastFeedbackMessage = ApiMessage(
+        code: 'legal_accepted',
+        text: '${documentType.label} accepted (version ${accepted.version ?? accepted.currentVersion}).',
+      );
       return accepted;
     } on ApiException catch (err) {
       if (err.isUnauthorized) {
@@ -358,6 +415,7 @@ class ProfileController extends ChangeNotifier {
   /// Ends the active session and clears local profile and consent state.
   Future<void> signOut({bool redirectAfterSignOut = true}) async {
     _lastError = null;
+    _lastFeedbackMessage = null;
     _validationErrors = const <ProfileValidationError>[];
     try {
       await _authRepository.logOut();
@@ -377,10 +435,20 @@ class ProfileController extends ChangeNotifier {
     }
   }
 
-  /// Clears visible API and validation errors.
+  /// Clears visible API, feedback, and validation errors.
   void clearErrors() {
     _lastError = null;
+    _lastFeedbackMessage = null;
     _validationErrors = const <ProfileValidationError>[];
+    notifyListeners();
+  }
+
+  /// Clears only the success feedback banner.
+  void clearFeedback() {
+    if (_lastFeedbackMessage == null) {
+      return;
+    }
+    _lastFeedbackMessage = null;
     notifyListeners();
   }
 
