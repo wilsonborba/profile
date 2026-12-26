@@ -1,11 +1,85 @@
 import 'dart:convert';
 
-import 'package:asodya_ui/asodya_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../logs.dart';
 import '../settings.dart';
+
+const String _middleDot = '\u00B7';
+const Duration _ictOffset = Duration(hours: 7);
+
+final RegExp _forbiddenPrefixPattern = RegExp(
+  r'^(release|version|deploy|deployed|updated|build)\b',
+  caseSensitive: false,
+);
+
+/// Normalizes a release version string for Rule 29 display.
+///
+/// Strips one optional leading `v` or `V` and rejects empty strings, line
+/// breaks, and forbidden prefix labels (`Release`, `Version`, `Deploy`,
+/// `Deployed`, `Updated`, `Build`).
+String normalizeVersionString(String version) {
+  final String trimmed = version.trim();
+  if (trimmed.isEmpty) {
+    throw ArgumentError.value(version, 'version', 'Version must not be empty.');
+  }
+  if (trimmed.contains('\n') || trimmed.contains('\r')) {
+    throw ArgumentError.value(
+      version,
+      'version',
+      'Version must not contain line breaks.',
+    );
+  }
+  if (_forbiddenPrefixPattern.hasMatch(trimmed)) {
+    throw ArgumentError.value(
+      version,
+      'version',
+      'Version must not include forbidden prefix labels.',
+    );
+  }
+  final String normalized = (trimmed.startsWith('v') || trimmed.startsWith('V'))
+      ? trimmed.substring(1).trim()
+      : trimmed;
+  if (normalized.isEmpty) {
+    throw ArgumentError.value(
+      version,
+      'version',
+      'Version must contain a version number after the v prefix.',
+    );
+  }
+  if (_forbiddenPrefixPattern.hasMatch(normalized)) {
+    throw ArgumentError.value(
+      version,
+      'version',
+      'Version must not include forbidden prefix labels.',
+    );
+  }
+  return normalized;
+}
+
+/// Formats [deployedAt] strictly in ICT (`Asia/Bangkok`, `UTC+07:00`) as
+/// `YYYY-MM-DD HH:mm:ss ICT`.
+String formatIctTimestamp(DateTime deployedAt) {
+  final DateTime ict = deployedAt.toUtc().add(_ictOffset);
+  final String year = ict.year.toString().padLeft(4, '0');
+  final String month = ict.month.toString().padLeft(2, '0');
+  final String day = ict.day.toString().padLeft(2, '0');
+  final String hour = ict.hour.toString().padLeft(2, '0');
+  final String minute = ict.minute.toString().padLeft(2, '0');
+  final String second = ict.second.toString().padLeft(2, '0');
+  return '$year-$month-$day $hour:$minute:$second ICT';
+}
+
+/// Formats canonical Rule 29 single-line text:
+/// `v{version} · YYYY-MM-DD HH:mm:ss ICT`.
+String formatRule29VersionLine({
+  required String version,
+  required DateTime deployedAt,
+}) {
+  final String normalized = normalizeVersionString(version);
+  return 'v$normalized $_middleDot ${formatIctTimestamp(deployedAt)}';
+}
 
 /// Machine-readable web release metadata parsed from `version.json` (Rule 29).
 ///
@@ -34,7 +108,7 @@ class AppVersionInfo {
         DateTime.utc(2026, 12, 26, 21, 0, 0);
     return AppVersionInfo(
       appName: ProfileSettings.appSlug,
-      version: normalizeAsodyaVersion(settings.fallbackVersion),
+      version: normalizeVersionString(settings.fallbackVersion),
       buildNumber: settings.fallbackBuildNumber,
       packageName: ProfileSettings.packageName,
       deployedAt: parsedDate,
@@ -54,7 +128,7 @@ class AppVersionInfo {
     final String rawDeployedAt = (json['deployed_at'] ?? '').toString().trim();
 
     final String resolvedVersion = rawVersion.isNotEmpty
-        ? normalizeAsodyaVersion(rawVersion)
+        ? normalizeVersionString(rawVersion)
         : base.version;
     final DateTime resolvedDeployedAt =
         (rawDeployedAt.isNotEmpty ? DateTime.tryParse(rawDeployedAt) : null) ??
@@ -74,14 +148,14 @@ class AppVersionInfo {
   /// Formats strictly on one line per Rule 29:
   /// `v{version} · YYYY-MM-DD HH:mm:ss ICT`.
   String formatSingleLine() {
-    return formatAsodyaVersionLabel(
+    return formatRule29VersionLine(
       version: version,
       deployedAt: deployedAt,
     );
   }
 
   Map<String, dynamic> toJson() {
-    final DateTime ict = deployedAt.toUtc().add(const Duration(hours: 7));
+    final DateTime ict = deployedAt.toUtc().add(_ictOffset);
     String pad2(int value) => value.toString().padLeft(2, '0');
     final String deployedAtIct =
         '${ict.year.toString().padLeft(4, '0')}-${pad2(ict.month)}-${pad2(ict.day)}'

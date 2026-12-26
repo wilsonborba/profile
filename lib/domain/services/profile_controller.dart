@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/logs.dart';
@@ -112,17 +112,9 @@ class ProfileController extends ChangeNotifier {
   List<ProfileValidationError> get validationErrors => _validationErrors;
   int get avatarVersion => _avatarVersion;
 
-  /// Flutter [ThemeMode] synced with the authenticated user's profile preference.
-  ThemeMode get effectiveThemeMode {
-    switch (_profile?.themeMode ?? ProfileThemeMode.system) {
-      case ProfileThemeMode.light:
-        return ThemeMode.light;
-      case ProfileThemeMode.dark:
-        return ThemeMode.dark;
-      case ProfileThemeMode.system:
-        return ThemeMode.system;
-    }
-  }
+  /// Domain theme preference synced with the authenticated user's profile.
+  ProfileThemeMode get effectiveThemeMode =>
+      _profile?.themeMode ?? ProfileThemeMode.system;
 
   /// Asodya v3 `minimal3dMode` preference synced with the user profile.
   bool get effectiveMinimal3dMode => _profile?.minimal3dMode ?? false;

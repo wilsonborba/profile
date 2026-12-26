@@ -2,6 +2,7 @@ import 'package:asodya_ui/asodya_ui.dart';
 import 'package:flutter/material.dart';
 
 import 'core/settings.dart';
+import 'domain/models/user_profile.dart';
 import 'domain/services/profile_controller.dart';
 import 'presentation/frontend/widgets/bootstrap/profile_bootstrap_screen.dart';
 
@@ -44,6 +45,17 @@ class _ProfileAppState extends State<ProfileApp> {
     super.dispose();
   }
 
+  ThemeMode _mapThemeMode(ProfileThemeMode mode) {
+    switch (mode) {
+      case ProfileThemeMode.light:
+        return ThemeMode.light;
+      case ProfileThemeMode.dark:
+        return ThemeMode.dark;
+      case ProfileThemeMode.system:
+        return ThemeMode.system;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -53,7 +65,7 @@ class _ProfileAppState extends State<ProfileApp> {
         return MaterialApp(
           title: ProfileSettings.appName,
           debugShowCheckedModeBanner: false,
-          themeMode: _controller.effectiveThemeMode,
+          themeMode: _mapThemeMode(_controller.effectiveThemeMode),
           theme: AsodyaTheme.light(minimal3dMode: minimal3d),
           darkTheme: AsodyaTheme.dark(minimal3dMode: minimal3d),
           home: ProfileBootstrapScreen(
