@@ -262,5 +262,27 @@ void main() {
       expect(updated.pendingDocuments, isEmpty);
       expect(status.allAccepted, isFalse);
     });
+
+    test('marks allAccepted false when accepted version lags behind current_version', () {
+      final LegalConsentStatus stale = LegalConsentStatus.fromJson(<String, dynamic>{
+        'terms_of_service': <String, dynamic>{
+          'accepted': true,
+          'version': '2026-01-01',
+          'accepted_at': '2026-02-01T00:00:00Z',
+          'current_version': '2026-09-14',
+        },
+        'privacy_policy': <String, dynamic>{
+          'accepted': true,
+          'version': '2026-09-14',
+          'accepted_at': '2026-10-01T00:00:00Z',
+          'current_version': '2026-09-14',
+        },
+      });
+
+      expect(stale.termsOfService?.requiresAcceptance, isTrue);
+      expect(stale.allAccepted, isFalse);
+      expect(stale.pendingDocuments.length, 1);
+      expect(stale.pendingDocuments.single.documentType, 'terms_of_service');
+    });
   });
 }

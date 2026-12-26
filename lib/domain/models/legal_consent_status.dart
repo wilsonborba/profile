@@ -106,7 +106,9 @@ class LegalConsentStatus {
   /// True when every tracked legal document has been accepted at its current version.
   bool get allAccepted =>
       documents.isNotEmpty &&
-      documents.values.every((LegalDocumentConsent doc) => doc.accepted);
+      documents.values.every(
+        (LegalDocumentConsent doc) => !doc.requiresAcceptance,
+      );
 
   /// Document keys still requiring acceptance.
   List<LegalDocumentConsent> get pendingDocuments => documents.values

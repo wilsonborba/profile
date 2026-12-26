@@ -238,7 +238,7 @@ void main() {
       expect(history, <String>['/']);
       expect(controller.session.status, AuthSessionStatus.authenticated);
       expect(controller.profile?.displayName, 'Alex Costa');
-      expect(controller.effectiveThemeMode, ThemeMode.dark);
+      expect(controller.effectiveThemeMode, ProfileThemeMode.dark);
       expect(controller.effectiveMinimal3dMode, isTrue);
       expect(controller.legalStatus?.allAccepted, isFalse);
 
@@ -257,7 +257,7 @@ void main() {
         ),
       );
       expect(validOk, isTrue);
-      expect(controller.effectiveThemeMode, ThemeMode.light);
+      expect(controller.effectiveThemeMode, ProfileThemeMode.light);
       expect(controller.effectiveMinimal3dMode, isFalse);
 
       // Avatar upload updates profile reference, URL, and cache-buster.
@@ -406,6 +406,11 @@ void main() {
       expect(find.text('Avatar active'), findsOneWidget);
       expect(find.text('Legal consent current'), findsOneWidget);
       expect(find.byType(AsodyaLogo), findsOneWidget);
+
+      final MaterialApp app = tester.widget<MaterialApp>(
+        find.byType(MaterialApp),
+      );
+      expect(app.themeMode, ThemeMode.dark);
 
       final AsodyaLogo logo = tester.widget<AsodyaLogo>(find.byType(AsodyaLogo));
       expect(logo.app, AsodyaAppId.profile);

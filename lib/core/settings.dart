@@ -147,7 +147,7 @@ class ProfileSettings {
 
   static const String _defaultApiBaseUrl = _envApiBaseUrl != ''
       ? _envApiBaseUrl
-      : (_envDevelopmentMode ? 'http://198.51.100.10:8101' : productionApiBaseUrl);
+      : (_envDevelopmentMode ? 'http://127.0.0.1:8101' : productionApiBaseUrl);
 
   static const String _defaultProfileBaseUrl = _envProfileBaseUrl != ''
       ? _envProfileBaseUrl
@@ -155,7 +155,7 @@ class ProfileSettings {
 
   static const String _defaultAuthBaseUrl = _envAuthBaseUrl != ''
       ? _envAuthBaseUrl
-      : (_envDevelopmentMode ? 'http://198.51.100.10:8100' : productionAuthBaseUrl);
+      : (_envDevelopmentMode ? 'http://127.0.0.1:8100' : productionAuthBaseUrl);
 
   static const String _defaultSupportsBaseUrl = _envSupportsBaseUrl != ''
       ? _envSupportsBaseUrl
@@ -225,7 +225,9 @@ class ProfileSettings {
     Map<String, String>? queryParameters,
   }) {
     final String normalizedPath = path.startsWith('/') ? path : '/$path';
-    if (normalizedPath.startsWith(ProfileApiPaths.forbiddenProfilePrefix)) {
+    if (normalizedPath
+        .toLowerCase()
+        .startsWith(ProfileApiPaths.forbiddenProfilePrefix)) {
       throw ArgumentError.value(
         path,
         'path',

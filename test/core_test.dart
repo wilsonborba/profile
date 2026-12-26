@@ -66,6 +66,43 @@ void main() {
         () => settings.resolveGatewayUri('/apps/profile/v1/avatar'),
         throwsArgumentError,
       );
+      expect(
+        () => settings.resolveGatewayUri('/APPS/PROFILE/v1/'),
+        throwsArgumentError,
+      );
+      expect(
+        () => settings.resolveGatewayUri('/Apps/Profile/v1/avatar'),
+        throwsArgumentError,
+      );
+    });
+
+    test('enforces DDD layer boundaries and public-repo hygiene in core and domain', () {
+      final List<String> forbiddenImports = <String>[
+        'package:flutter/material.dart',
+        'package:flutter/widgets.dart',
+        'package:asodya_ui/',
+      ];
+      for (final String dirPath in <String>['lib/core', 'lib/domain']) {
+        final Directory dir = Directory(dirPath);
+        for (final FileSystemEntity entity in dir.listSync(recursive: true)) {
+          if (entity is! File || !entity.path.endsWith('.dart')) {
+            continue;
+          }
+          final String content = entity.readAsStringSync();
+          for (final String banned in forbiddenImports) {
+            expect(
+              content.contains(banned),
+              isFalse,
+              reason: '${entity.path} must not import $banned',
+            );
+          }
+          expect(
+            content.contains('192.168.'),
+            isFalse,
+            reason: '${entity.path} must not contain private LAN IPs',
+          );
+        }
+      }
     });
   });
 
@@ -196,6 +233,24 @@ void main() {
       expect(info.version, '1.0.0');
       expect(info.formatSingleLine(), startsWith('v1.0.0 \u00B7 '));
       expect(info.formatSingleLine(), endsWith(' ICT'));
+    });
+
+    test('rejects forbidden Rule 29 version prefixes and line breaks', () {
+      expect(normalizeVersionString('v1.2.3'), '1.2.3');
+      expect(normalizeVersionString('V2.0.0'), '2.0.0');
+      for (final String bad in <String>[
+        '',
+        'v',
+        '1.0.0\n2.0.0',
+        'Release 1.0.0',
+        'Version 1.0.0',
+        'Deploy 1.0.0',
+        'Deployed 1.0.0',
+        'Updated 1.0.0',
+        'Build 1.0.0',
+      ]) {
+        expect(() => normalizeVersionString(bad), throwsArgumentError);
+      }
     });
 
     test('web/version.json and web/manifest.json match locked Profile rules', () {
