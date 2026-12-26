@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
 
@@ -57,6 +58,60 @@ void _replaceHistoryPathWeb(String path) {
   web.window.history.replaceState(null, '', path);
 }
 
+void _openExternalUriWeb(Uri uri, {bool newTab = true}) {
+  if (newTab) {
+    web.window.open(uri.toString(), '_blank', 'noopener,noreferrer');
+  } else {
+    web.window.location.assign(uri.toString());
+  }
+}
+
+Future<PickedBrowserFile?> _pickAvatarFileWeb() {
+  final Completer<PickedBrowserFile?> completer =
+      Completer<PickedBrowserFile?>();
+  final web.HTMLInputElement input = web.HTMLInputElement()
+    ..type = 'file'
+    ..accept = 'image/png,image/jpeg,image/webp'
+    ..multiple = false;
+
+  void finish(PickedBrowserFile? file) {
+    if (!completer.isCompleted) {
+      completer.complete(file);
+    }
+  }
+
+  input.onchange = (web.Event _) {
+    final web.FileList? files = input.files;
+    if (files == null || files.length == 0) {
+      finish(null);
+      return;
+    }
+    final web.File? file = files.item(0);
+    if (file == null) {
+      finish(null);
+      return;
+    }
+    file.arrayBuffer().toDart.then((JSArrayBuffer buffer) {
+      finish(
+        PickedBrowserFile(
+          bytes: buffer.toDart.asUint8List(),
+          fileName: file.name,
+          contentType: file.type.isEmpty ? null : file.type,
+        ),
+      );
+    }).catchError((Object _) {
+      finish(null);
+    });
+  }.toJS;
+
+  input.oncancel = (web.Event _) {
+    finish(null);
+  }.toJS;
+
+  input.click();
+  return completer.future;
+}
+
 Future<Uint8List> _aesCbcEncryptWeb(
   Uint8List keyBytes,
   Uint8List ivBytes,
@@ -95,5 +150,7 @@ ProfileBrowserPlatform createRuntimeBrowserPlatform() {
     redirectTo: _redirectToWeb,
     replaceHistoryPath: _replaceHistoryPathWeb,
     aesCbcEncrypt: _aesCbcEncryptWeb,
+    openExternalUri: _openExternalUriWeb,
+    pickAvatarFile: _pickAvatarFileWeb,
   );
 }

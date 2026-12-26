@@ -16,5 +16,7 @@ ProfileBrowserPlatform createRuntimeBrowserPlatform() {
         'Web Crypto AES-CBC is available only in browser runtimes.',
       );
     },
+    openExternalUri: (Uri uri, {bool newTab = true}) {},
+    pickAvatarFile: () async => null,
   );
 }
