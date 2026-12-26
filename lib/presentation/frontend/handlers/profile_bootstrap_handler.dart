@@ -21,4 +21,6 @@ class ProfileBootstrapHandler {
   }
 
   Future<void> signOut() => controller.signOut();
+
+  void openExternalUri(Uri uri) => controller.openExternalUri(uri);
 }
