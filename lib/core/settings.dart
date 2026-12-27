@@ -126,17 +126,17 @@ class ProfileSettings {
 
   static const String _envBuildName = String.fromEnvironment(
     'BUILD_NAME',
-    defaultValue: '1.1.0',
+    defaultValue: '1.2.0',
   );
 
   static const String _envBuildNumber = String.fromEnvironment(
     'BUILD_NUMBER',
-    defaultValue: '1',
+    defaultValue: '3',
   );
 
   static const String _envBuildTimestamp = String.fromEnvironment(
     'BUILD_TIMESTAMP',
-    defaultValue: '2026-12-27T04:00:00+07:00',
+    defaultValue: '2026-12-27T18:22:46+07:00',
   );
 
   static const String productionApiBaseUrl = 'https://api.asodya.com';
