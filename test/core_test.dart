@@ -33,6 +33,9 @@ void main() {
         settings.termsOfServiceUri.toString(),
         'https://asodya.com/terms-of-service',
       );
+      expect(settings.appContextKey, ProfileSettings.defaultAppContextKey);
+      expect(settings.appContextKey, isNotEmpty);
+      expect(base64Url.decode(settings.appContextKey).length, 32);
     });
 
     test('never constructs /apps/profile/ and keeps profile and avatar routes under /user/', () {

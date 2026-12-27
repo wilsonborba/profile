@@ -34,7 +34,7 @@ class ProfileController extends ChangeNotifier {
     required VersionLoader versionLoader,
     required ProfileBrowserPlatform browserPlatform,
     this.settings = profileSettings,
-    this.autoRedirectOnUnauthenticated = true,
+    this.autoRedirectOnUnauthenticated = false,
   }) : _profileRepository = profileRepository,
        _legalRepository = legalRepository,
        _authRepository = authRepository,
@@ -47,7 +47,7 @@ class ProfileController extends ChangeNotifier {
     http.Client? httpClient,
     ProfileBrowserPlatform? platform,
     ProfileSettings settings = profileSettings,
-    bool autoRedirectOnUnauthenticated = true,
+    bool autoRedirectOnUnauthenticated = false,
   }) {
     final http.Client client = httpClient ?? createCredentialsHttpClient();
     final ProfileBrowserPlatform resolvedPlatform =
@@ -90,6 +90,7 @@ class ProfileController extends ChangeNotifier {
   UserProfile? _profile;
   LegalConsentStatus? _legalStatus;
   AppVersionInfo _versionInfo;
+  ProfileThemeMode? _localThemeOverride;
   bool _isLoadingProfile = false;
   bool _isSavingProfile = false;
   bool _isUploadingAvatar = false;
@@ -115,9 +116,10 @@ class ProfileController extends ChangeNotifier {
   List<ProfileValidationError> get validationErrors => _validationErrors;
   int get avatarVersion => _avatarVersion;
 
-  /// Domain theme preference synced with the authenticated user's profile.
+  /// Domain theme preference synced with the authenticated user's profile,
+  /// falling back to a local pre-sign-in preview override on the auth gate.
   ProfileThemeMode get effectiveThemeMode =>
-      _profile?.themeMode ?? ProfileThemeMode.system;
+      _profile?.themeMode ?? _localThemeOverride ?? ProfileThemeMode.system;
 
   /// Asodya v3 `minimal3dMode` preference synced with the user profile.
   bool get effectiveMinimal3dMode => _profile?.minimal3dMode ?? false;
@@ -284,10 +286,19 @@ class ProfileController extends ChangeNotifier {
     }
   }
 
-  /// Toggles between Light and Dark theme mode and persists via `PATCH /user/profile/v1/`.
+  /// Toggles between Light and Dark theme mode.
+  ///
+  /// When authenticated, persists via `PATCH /user/profile/v1/`. When on the
+  /// unauthenticated portal gate, toggles local preview theme without calling
+  /// protected APIs.
   Future<bool> toggleThemeMode({required bool currentlyDark}) {
     final ProfileThemeMode nextMode =
         currentlyDark ? ProfileThemeMode.light : ProfileThemeMode.dark;
+    if (_profile == null) {
+      _localThemeOverride = nextMode;
+      notifyListeners();
+      return Future<bool>.value(true);
+    }
     return updateProfile(
       UserProfilePatch(
         themeMode: PatchField<String>.value(nextMode.apiValue),
@@ -508,6 +519,7 @@ class ProfileController extends ChangeNotifier {
     try {
       final UserProfile loadedProfile = await _profileRepository.fetchProfile();
       _profile = loadedProfile;
+      _localThemeOverride = null;
       _session = AuthSessionState.authenticated(
         userUuidId: loadedProfile.userUuidId,
         email: loadedProfile.email,
