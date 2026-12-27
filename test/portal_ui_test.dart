@@ -326,12 +326,9 @@ void main() {
       await tester.pumpWidget(ProfileApp(controller: controller));
       await tester.pump();
 
-      expect(
-        find.byKey(const ValueKey<String>('auth_gate_loading_state')),
-        findsOneWidget,
-      );
-      expect(find.text('Verifying account session'), findsOneWidget);
-      expect(find.byType(AsodyaEmptyState), findsOneWidget);
+      expect(find.byType(AsodyaPortalAuthGate), findsOneWidget);
+      expect(find.text('Checking session...'), findsOneWidget);
+      expect(find.byKey(AsodyaPortalAuthGate.signInButtonKey), findsOneWidget);
 
       profileCompleter.complete(
         http.Response(
@@ -364,15 +361,12 @@ void main() {
       await tester.pumpWidget(ProfileApp(controller: controller));
       await tester.pumpAndSettle();
 
-      expect(
-        find.byKey(const ValueKey<String>('auth_gate_error_state')),
-        findsOneWidget,
-      );
-      expect(find.text('Unable to load profile'), findsOneWidget);
-      expect(find.text('service_unavailable'), findsOneWidget);
+      expect(find.byType(AsodyaPortalAuthGate), findsOneWidget);
+      expect(find.byKey(AsodyaPortalAuthGate.errorBannerKey), findsOneWidget);
+      expect(find.text('Profile service is restarting.'), findsOneWidget);
 
       await tester.tap(
-        find.byKey(const ValueKey<String>('auth_gate_retry_button')),
+        find.byKey(AsodyaPortalAuthGate.secondaryButtonKey),
       );
       await tester.pumpAndSettle();
 
@@ -1313,6 +1307,66 @@ void main() {
           },
         );
       }
+    }
+
+    for (final Size viewport in const <Size>[
+      Size(320, 640),
+      Size(390, 844),
+      Size(1440, 900),
+    ]) {
+      testWidgets(
+        'AsodyaPortalAuthGate renders cleanly at ${viewport.width.toInt()}x${viewport.height.toInt()} without overflow or auto-redirect',
+        (WidgetTester tester) async {
+          tester.view.physicalSize = viewport;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.reset);
+
+          final List<Uri> redirects = <Uri>[];
+          final ProfileController controller = ProfileController.create(
+            httpClient: MockClient((http.Request request) async {
+              if (request.url.path == '/version.json') {
+                return http.Response('', 404);
+              }
+              return http.Response(
+                jsonEncode(<String, dynamic>{
+                  'message': <String, dynamic>{
+                    'code': 'authentication_required',
+                    'text': 'Authentication required.',
+                  },
+                  'data': null,
+                }),
+                401,
+              );
+            }),
+            platform: ProfileBrowserPlatform(
+              readCookie: (_) => null,
+              deleteCookie: (_) {},
+              currentOrigin: () => 'https://profile.asodya.com',
+              currentUri: () => Uri.parse('https://profile.asodya.com/'),
+              redirectTo: (Uri uri, {bool replace = true}) async =>
+                  redirects.add(uri),
+              replaceHistoryPath: (_) {},
+              aesCbcEncrypt: (Uint8List _, Uint8List _, Uint8List data) async =>
+                  data,
+            ),
+          );
+
+          await tester.pumpWidget(ProfileApp(controller: controller));
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(find.byType(AsodyaPortalAuthGate), findsOneWidget);
+          expect(redirects, isEmpty);
+          if (viewport.width >= 840) {
+            expect(find.byType(AsodyaThemeToggle), findsOneWidget);
+          } else {
+            expect(
+              find.byKey(AsodyaPortalAuthGate.mobileMenuButtonKey),
+              findsOneWidget,
+            );
+          }
+        },
+      );
     }
   });
 }

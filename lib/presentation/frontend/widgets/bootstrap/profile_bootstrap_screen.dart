@@ -1,7 +1,6 @@
 import 'package:asodya_ui/asodya_ui.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/settings.dart';
 import '../../../../domain/models/auth_session.dart';
 import '../../../../domain/services/profile_controller.dart';
 import '../../handlers/profile_bootstrap_handler.dart';
@@ -10,11 +9,11 @@ import '../portal/profile_portal_screen.dart';
 
 /// Auth-First gate screen for `profile.asodya.com`.
 ///
-/// Enforces zero marketing landing page:
-/// - Unauthenticated visits redirect immediately to `auth.asodya.com` via the
-///   Fernet `app_context` SSO flow, showing only a calm fallback sign-in state.
-/// - Loading and error states render open [AsodyaEmptyState] and bounded
-///   [AsodyaCard] surfaces with the Rule 29 single-line version stamp.
+/// Enforces `AS3.AUTH.GATE.01`:
+/// - Unauthenticated visits wait calmly on [AsodyaPortalAuthGate] until the
+///   user clicks Sign In (never auto-redirecting on initial load).
+/// - Session checks and errors render inline within [AsodyaPortalAuthGate]
+///   alongside the theme-paired Class-1 focus scene and Rule 29 [AsodyaFooter].
 /// - Authenticated sessions render [ProfilePortalScreen] directly.
 class ProfileBootstrapScreen extends StatefulWidget {
   const ProfileBootstrapScreen({
@@ -25,6 +24,12 @@ class ProfileBootstrapScreen extends StatefulWidget {
     this.initialSection,
     this.avatarImageProviderOverride,
   });
+
+  static const Key gateSceneKey = ValueKey<String>('profile_gate_scene');
+  static const String lightSceneAsset =
+      'lib/presentation/frontend/assets/scenes/c1_02_focus_laptop_light.jpg';
+  static const String darkSceneAsset =
+      'lib/presentation/frontend/assets/scenes/c1_02_focus_laptop_dark.jpg';
 
   final ProfileController controller;
   final Uri? launchUri;
@@ -70,8 +75,6 @@ class _ProfileBootstrapScreenState extends State<ProfileBootstrapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
-
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (BuildContext context, _) {
@@ -85,205 +88,41 @@ class _ProfileBootstrapScreenState extends State<ProfileBootstrapScreen> {
           );
         }
 
-        return Scaffold(
-          backgroundColor: colors.canvas,
-          body: SafeArea(
-            child: Column(
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.only(
-                    top: AsodyaSpacing.xl,
-                    left: AsodyaSpacing.xl,
-                    right: AsodyaSpacing.xl,
-                  ),
-                  child: _buildBrandLockup(context, colors),
-                ),
-                Expanded(
-                  child: Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(AsodyaSpacing.xl),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: AsodyaSpacing.cardWideMaxWidth,
-                        ),
-                        child: _buildAuthGateBody(context, colors, session),
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(
-                    bottom: AsodyaSpacing.lg,
-                    left: AsodyaSpacing.lg,
-                    right: AsodyaSpacing.lg,
-                  ),
-                  child: AsodyaVersionLabel(
-                    key: const Key('profile-footer-version'),
-                    version: widget.controller.versionInfo.version,
-                    deployedAt: widget.controller.versionInfo.deployedAt,
-                  ),
-                ),
-              ],
-            ),
+        final bool isDark = Theme.of(context).brightness == Brightness.dark;
+        final bool isChecking = session.status == AuthSessionStatus.checking;
+        final bool isError = session.status == AuthSessionStatus.error;
+        final String? errorText = isError
+            ? ((session.errorMessage != null &&
+                      session.errorMessage!.trim().isNotEmpty)
+                  ? session.errorMessage!.trim()
+                  : 'The profile service is temporarily unavailable.')
+            : null;
+
+        return AsodyaPortalAuthGate(
+          app: AsodyaAppId.profile,
+          headline: 'Your Asodya Account',
+          description:
+              'Manage your shared profile, avatar, connected apps, and legal consent in one place.',
+          version: widget.controller.versionInfo.version,
+          deployedAt: widget.controller.versionInfo.deployedAt,
+          isCheckingSession: isChecking,
+          errorMessage: errorText,
+          secondaryLabel: isError ? 'Retry' : 'Back to asodya.com',
+          onSecondaryAction: isError ? _handler.refresh : null,
+          onSignIn: _handler.signIn,
+          onToggleTheme: () =>
+              widget.controller.toggleThemeMode(currentlyDark: isDark),
+          onOpenUri: _handler.openExternalUri,
+          visual: Image.asset(
+            isDark
+                ? ProfileBootstrapScreen.darkSceneAsset
+                : ProfileBootstrapScreen.lightSceneAsset,
+            key: ProfileBootstrapScreen.gateSceneKey,
+            fit: BoxFit.contain,
+            semanticLabel: 'Profile account workspace illustration',
           ),
         );
       },
-    );
-  }
-
-  Widget _buildAuthGateBody(
-    BuildContext context,
-    AsodyaColorTokens colors,
-    AuthSessionState session,
-  ) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
-    switch (session.status) {
-      case AuthSessionStatus.checking:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            AsodyaEmptyState(
-              key: const ValueKey<String>('auth_gate_loading_state'),
-              state: AsodyaVisualState.loading,
-              title: 'Verifying account session',
-              body:
-                  'Checking your Asodya single sign-on session before opening Profile.',
-              primaryAction: SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.2,
-                  color: colors.brandPurple,
-                ),
-              ),
-            ),
-          ],
-        );
-
-      case AuthSessionStatus.unauthenticated:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            AsodyaEmptyState(
-              key: const ValueKey<String>('auth_gate_unauthenticated_state'),
-              state: AsodyaVisualState.security,
-              title: 'Sign in required',
-              body:
-                  'Redirecting to central authentication. Continue below if the browser did not open sign-in.',
-              primaryAction: AsodyaButton(
-                key: const ValueKey<String>('auth_gate_sign_in_button'),
-                label: 'Sign In',
-                variant: AsodyaButtonVariant.primary,
-                leading: AsodyaIcon(
-                  AsodyaIcons.login,
-                  size: 16,
-                  color: colors.onBrandPurple,
-                ),
-                onPressed: _handler.signIn,
-              ),
-            ),
-            const SizedBox(height: AsodyaSpacing.lg),
-            AsodyaCard(
-              maxWidth: 440,
-              child: Row(
-                children: <Widget>[
-                  AsodyaIcon(
-                    AsodyaIcons.lock,
-                    size: 16,
-                    color: colors.inkMuted,
-                  ),
-                  const SizedBox(width: AsodyaSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      'Profile uses your shared .asodya.com session via auth.asodya.com.',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colors.inkMuted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        );
-
-      case AuthSessionStatus.error:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            AsodyaEmptyState(
-              key: const ValueKey<String>('auth_gate_error_state'),
-              state: AsodyaVisualState.error,
-              title: 'Unable to load profile',
-              body:
-                  session.errorMessage ??
-                  'The profile service is temporarily unavailable.',
-              primaryAction: AsodyaButton(
-                key: const ValueKey<String>('auth_gate_retry_button'),
-                label: 'Retry',
-                variant: AsodyaButtonVariant.primary,
-                leading: AsodyaIcon(
-                  AsodyaIcons.refresh,
-                  size: 16,
-                  color: colors.onBrandPurple,
-                ),
-                onPressed: _handler.refresh,
-              ),
-              secondaryAction: AsodyaButton(
-                key: const ValueKey<String>('auth_gate_error_sign_in_button'),
-                label: 'Sign In',
-                variant: AsodyaButtonVariant.secondary,
-                onPressed: _handler.signIn,
-              ),
-            ),
-            if (session.errorCode != null &&
-                session.errorCode!.isNotEmpty) ...<Widget>[
-              const SizedBox(height: AsodyaSpacing.lg),
-              AsodyaCard(
-                key: const ValueKey<String>('auth_gate_error_card'),
-                accentEdge: AsodyaAccentEdge.left,
-                accentColor: colors.semantic.danger.accent,
-                maxWidth: 440,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: <Widget>[
-                    Text(
-                      'Status code',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colors.inkMuted,
-                      ),
-                    ),
-                    AsodyaBadge(
-                      label: session.errorCode!,
-                      tone: AsodyaBadgeTone.danger,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        );
-
-      case AuthSessionStatus.authenticated:
-        return const SizedBox.shrink();
-    }
-  }
-
-  Widget _buildBrandLockup(BuildContext context, AsodyaColorTokens colors) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        const AsodyaLogo(AsodyaAppId.profile, size: 30),
-        const SizedBox(width: AsodyaSpacing.sm),
-        Text(
-          ProfileSettings.appName,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            color: colors.inkPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
     );
   }
 }
