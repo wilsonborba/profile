@@ -1,3 +1,14 @@
+## [1.1.0] - 2026-12-27
+
+### Features
+
+- *(ui)* Adopt asodya_ui v0.2.0 Annotations workspace dashboard pattern (`AsodyaWorkspaceShell`, grouped `AsodyaSidebarSection`, `AsodyaSidebarStatusCard`, `AsodyaMetricStrip`) and responsive `ConstrainedBox` app cards
+- *(avatar)* Preserve server-issued `?v=<avatar_reference>` cache-busting URLs across reloads and immediate uploads
+
+### Bug Fixes
+
+- *(mobile)* Add `viewport-fit=cover` to `web/index.html`
+
 ## [1.0.0] - 2026-12-26
 
 ### Features
