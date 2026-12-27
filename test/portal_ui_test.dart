@@ -116,6 +116,7 @@ class _PortalTestHarness {
   final Map<String, dynamic> profileState;
   final Map<String, dynamic> legalState;
   final Map<String, String> cookies = <String, String>{'csrf': 'csrf-test'};
+  final Map<String, String> storage = <String, String>{};
   final List<Uri> redirects = <Uri>[];
   final List<Uri> openedExternalUris = <Uri>[];
   final List<Map<String, dynamic>> patchBodies = <Map<String, dynamic>>[];
@@ -281,6 +282,8 @@ class _PortalTestHarness {
       openExternalUri: (Uri uri, {bool newTab = true}) =>
           openedExternalUris.add(uri),
       pickAvatarFile: () async => nextPickedFile,
+      readStorage: (String key) => storage[key],
+      writeStorage: (String key, String value) => storage[key] = value,
     );
 
     return ProfileController.create(
@@ -396,18 +399,6 @@ void main() {
       await tester.pumpWidget(ProfileApp(controller: controller));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(AsodyaWorkspaceShell.supportShortcutKey), findsOneWidget);
-      expect(find.byKey(AsodyaWorkspaceShell.adminShortcutKey), findsNothing);
-
-      // Verify top-bar avatar targets strictly /user/avatar/v1/u-501.
-      final AsodyaUserAvatar topBarAvatar = tester.widget<AsodyaUserAvatar>(
-        find.byType(AsodyaUserAvatar).first,
-      );
-      expect(
-        topBarAvatar.resolvedAvatarUri.toString(),
-        'https://api.asodya.com/user/avatar/v1/u-501',
-      );
-
       // Verify proportional Annotations desktop sidebar + sidebarStatusCard + metrics.
       expect(
         tester.getSize(find.byKey(AsodyaWorkspaceShell.sidebarKey)).width,
@@ -420,6 +411,36 @@ void main() {
       expect(
         find.byKey(const ValueKey<String>('profile_dashboard_metrics')),
         findsOneWidget,
+      );
+
+      // AS3.CHROME.MATRIX.01: desktop top bar is minimal 56px with zero chrome controls.
+      expect(
+        tester.getSize(find.byKey(AsodyaWorkspaceShell.topBarKey)).height,
+        AsodyaSpacing.workspaceDesktopTopBarHeight,
+      );
+      expect(find.byKey(AsodyaWorkspaceShell.supportShortcutKey), findsNothing);
+      expect(find.byKey(AsodyaWorkspaceShell.adminShortcutKey), findsNothing);
+
+      // Expand bottom-left sidebar account panel inline to access shortcuts and theme.
+      await tester.tap(
+        find.byKey(AsodyaWorkspaceShell.sidebarAccountTriggerKey),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(AsodyaWorkspaceShell.sidebarAccountPanelKey),
+        findsOneWidget,
+      );
+      expect(find.byKey(AsodyaWorkspaceShell.supportShortcutKey), findsOneWidget);
+      expect(find.byKey(AsodyaWorkspaceShell.adminShortcutKey), findsNothing);
+
+      // Verify sidebar account trigger avatar targets strictly /user/avatar/v1/u-501.
+      final AsodyaUserAvatar accountAvatar = tester.widget<AsodyaUserAvatar>(
+        find.byType(AsodyaUserAvatar).first,
+      );
+      expect(
+        accountAvatar.resolvedAvatarUri.toString(),
+        'https://api.asodya.com/user/avatar/v1/u-501',
       );
 
       // Verify Support shortcut opens https://supports.asodya.com?app=profile.
@@ -471,8 +492,13 @@ void main() {
       expect(find.byKey(AsodyaCard.accentStripeKey), findsNothing);
       expect(find.byKey(AsodyaMetricTile.accentStripeKey), findsNothing);
 
-      // Verify top-bar theme toggle switches dark -> light and persists PATCH.
-      await tester.tap(find.byTooltip('Switch to Light Mode'));
+      // Verify sidebar inline theme toggle switches dark -> light and persists PATCH.
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(AsodyaWorkspaceShell.sidebarAccountPanelKey),
+          matching: find.byType(AsodyaThemeToggle),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(harness.patchBodies.last, <String, dynamic>{
         'theme_mode': 'light',
@@ -496,6 +522,11 @@ void main() {
       await tester.pumpWidget(ProfileApp(controller: controller));
       await tester.pumpAndSettle();
 
+      await tester.tap(
+        find.byKey(AsodyaWorkspaceShell.sidebarAccountTriggerKey),
+      );
+      await tester.pumpAndSettle();
+
       expect(find.byKey(AsodyaWorkspaceShell.adminShortcutKey), findsOneWidget);
       expect(find.text('Administrator'), findsOneWidget);
 
@@ -508,11 +539,11 @@ void main() {
       );
     });
 
-    testWidgets('adapts cleanly to tablet rail and mobile bottom bar viewports', (
+    testWidgets('adapts cleanly to Tablet Option A (300px drawer) and Mobile (288px drawer + bottom bar)', (
       WidgetTester tester,
     ) async {
-      // Tablet viewport (600 - 1023px).
-      tester.view.physicalSize = const Size(820, 900);
+      // Tablet viewport (600 - 1023px): strictly 2-element 56px top bar + 300px drawer.
+      tester.view.physicalSize = const Size(768, 1024);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
@@ -522,15 +553,46 @@ void main() {
       await tester.pumpWidget(ProfileApp(controller: controller));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(AsodyaWorkspaceShell.tabletRailKey), findsOneWidget);
-      expect(find.byKey(AsodyaWorkspaceShell.mobileDrawerButtonKey), findsOneWidget);
+      expect(find.byKey(AsodyaWorkspaceShell.tabletRailKey), findsNothing);
+      expect(
+        tester.getSize(find.byKey(AsodyaWorkspaceShell.topBarKey)).height,
+        AsodyaSpacing.mobileHeaderHeight,
+      );
+      expect(
+        find.byKey(AsodyaWorkspaceShell.mobileDrawerButtonKey),
+        findsOneWidget,
+      );
 
-      // Mobile viewport (< 600px).
-      tester.view.physicalSize = const Size(412, 860);
+      await tester.tap(find.byKey(AsodyaWorkspaceShell.mobileDrawerButtonKey));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byKey(AsodyaWorkspaceShell.mobileDrawerKey)).width,
+        AsodyaSpacing.tabletDrawerWidth,
+      );
+      await tester.tap(find.byKey(AsodyaWorkspaceShell.mobileDrawerCloseKey));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(AsodyaWorkspaceShell.mobileBottomBarKey), findsOneWidget);
-      expect(find.byKey(AsodyaWorkspaceShell.mobileDrawerButtonKey), findsOneWidget);
+      // Mobile viewport (< 600px): 56px top bar + bottom bar + 288px drawer.
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(AsodyaWorkspaceShell.mobileBottomBarKey),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(AsodyaWorkspaceShell.mobileDrawerButtonKey),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(AsodyaWorkspaceShell.mobileDrawerButtonKey));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byKey(AsodyaWorkspaceShell.mobileDrawerKey)).width,
+        AsodyaSpacing.mobileDrawerWidth,
+      );
+      await tester.tap(find.byKey(AsodyaWorkspaceShell.mobileDrawerCloseKey));
+      await tester.pumpAndSettle();
     });
   });
 
@@ -559,7 +621,7 @@ void main() {
         find.byKey(const ValueKey<String>('account_dirty_bar')),
         findsOneWidget,
       );
-      expect(find.text('Must contain 2 to 8 ASCII letters.'), findsOneWidget);
+      expect(find.text('Must contain 2 to 8 letters.'), findsOneWidget);
 
       // Single primary Save CTA even when dirty warning banner is visible.
       final Iterable<AsodyaButton> primaryButtons = tester
@@ -1312,6 +1374,7 @@ void main() {
     for (final Size viewport in const <Size>[
       Size(320, 640),
       Size(390, 844),
+      Size(768, 1024),
       Size(1440, 900),
     ]) {
       testWidgets(
@@ -1357,9 +1420,22 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(find.byType(AsodyaPortalAuthGate), findsOneWidget);
           expect(redirects, isEmpty);
-          if (viewport.width >= 840) {
+          if (viewport.width >= 1024) {
+            expect(
+              tester.getSize(find.byKey(AsodyaPortalAuthGate.topBarKey)).height,
+              AsodyaSpacing.publicDesktopTopBarHeight,
+            );
             expect(find.byType(AsodyaThemeToggle), findsOneWidget);
+            expect(find.byType(AsodyaLanguageSelector), findsOneWidget);
+            expect(
+              find.byKey(AsodyaPortalAuthGate.mobileMenuButtonKey),
+              findsNothing,
+            );
           } else {
+            expect(
+              tester.getSize(find.byKey(AsodyaPortalAuthGate.topBarKey)).height,
+              AsodyaSpacing.mobileHeaderHeight,
+            );
             expect(
               find.byKey(AsodyaPortalAuthGate.mobileMenuButtonKey),
               findsOneWidget,
@@ -1368,5 +1444,133 @@ void main() {
         },
       );
     }
+
+    testWidgets(
+      'switches EN / PT / TH languages cleanly across auth gate and portal and persists selection',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final _PortalTestHarness harness = _PortalTestHarness();
+        final ProfileController portalController = harness.createController();
+
+        await tester.pumpWidget(ProfileApp(controller: portalController));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Account and Profile'), findsWidgets);
+
+        await tester.tap(
+          find.byKey(AsodyaWorkspaceShell.sidebarAccountTriggerKey),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(AsodyaWorkspaceShell.sidebarAccountPanelKey),
+            matching: find.text('PT'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Conta e Perfil'), findsWidgets);
+        expect(harness.storage[ProfileController.languageStorageKey], 'pt');
+
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(AsodyaWorkspaceShell.sidebarAccountPanelKey),
+            matching: find.text('TH'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('บัญชีและโปรไฟล์'), findsWidgets);
+        expect(harness.storage[ProfileController.languageStorageKey], 'th');
+
+        // New controller initialized from persisted storage renders Thai gate immediately.
+        final ProfileController gateController = ProfileController.create(
+          httpClient: MockClient((http.Request request) async {
+            if (request.url.path == '/version.json') {
+              return http.Response('', 404);
+            }
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'message': <String, dynamic>{
+                  'code': 'authentication_required',
+                  'text': 'Authentication required.',
+                },
+                'data': null,
+              }),
+              401,
+            );
+          }),
+          platform: ProfileBrowserPlatform(
+            readCookie: (_) => null,
+            deleteCookie: (_) {},
+            currentOrigin: () => 'https://profile.asodya.com',
+            currentUri: () => Uri.parse('https://profile.asodya.com/'),
+            redirectTo: (Uri _, {bool replace = true}) async {},
+            replaceHistoryPath: (_) {},
+            aesCbcEncrypt: (Uint8List _, Uint8List _, Uint8List data) async =>
+                data,
+            readStorage: (String key) => harness.storage[key],
+            writeStorage: (String key, String value) =>
+                harness.storage[key] = value,
+          ),
+        );
+
+        await tester.pumpWidget(
+          ProfileApp(
+            key: const ValueKey<String>('gate_reload_app'),
+            controller: gateController,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('บัญชี Asodya ของคุณ'), findsOneWidget);
+      },
+    );
+
+    test('enforces transparent WebP gate assets and plain user-facing copy hygiene', () {
+      final String pubspec = File('pubspec.yaml').readAsStringSync();
+      expect(pubspec.contains('.jpg'), isFalse);
+      expect(pubspec.contains('.jpeg'), isFalse);
+      expect(pubspec.contains('c1_02_focus_laptop_light.webp'), isTrue);
+      expect(pubspec.contains('c1_02_focus_laptop_dark.webp'), isTrue);
+
+      for (final String assetPath in <String>[
+        'lib/presentation/frontend/assets/scenes/c1_02_focus_laptop_light.webp',
+        'lib/presentation/frontend/assets/scenes/c1_02_focus_laptop_dark.webp',
+      ]) {
+        final File asset = File(assetPath);
+        expect(asset.existsSync(), isTrue, reason: 'Missing $assetPath');
+        final List<int> bytes = asset.readAsBytesSync();
+        expect(
+          String.fromCharCodes(bytes.take(4)),
+          'RIFF',
+          reason: '$assetPath must be WebP RIFF container',
+        );
+        expect(
+          String.fromCharCodes(bytes.skip(8).take(4)),
+          'WEBP',
+          reason: '$assetPath must be WebP',
+        );
+      }
+
+      for (final FileSystemEntity entity in Directory('lib').listSync(
+        recursive: true,
+      )) {
+        if (entity is File) {
+          expect(
+            entity.path.endsWith('.jpg') || entity.path.endsWith('.jpeg'),
+            isFalse,
+            reason: 'Opaque JPEG asset forbidden: ${entity.path}',
+          );
+          if (entity.path.endsWith('.dart')) {
+            final String source = entity.readAsStringSync();
+            expect(source.contains('access_level =='), isFalse);
+            expect(source.contains('Postgres'), isFalse);
+            expect(source.contains('Supabase'), isFalse);
+          }
+        }
+      }
+    });
   });
 }
