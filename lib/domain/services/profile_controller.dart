@@ -132,20 +132,51 @@ class ProfileController extends ChangeNotifier {
     return _profileRepository.avatarUri(current.userUuidId);
   }
 
-  /// Resolved shared avatar URL under `/user/avatar/v1/{user_uuid_id}`, or null.
+  /// Resolved shared avatar URL under `/user/avatar/v1/{user_uuid_id}`,
+  /// preserving server-issued `?v=<avatar_reference>` query cache busters
+  /// across reloads and appending a monotonic fallback when absent.
   Uri? get currentAvatarUri {
     final UserProfile? current = _profile;
     if (current == null || !current.hasAvatar) {
       return null;
     }
+    final String? rawUrl = current.avatarUrl?.trim();
+    if (rawUrl != null && rawUrl.isNotEmpty) {
+      final Uri? parsed = Uri.tryParse(rawUrl);
+      if (parsed != null) {
+        final Uri resolved = parsed.hasScheme
+            ? parsed
+            : settings.resolveGatewayUri(
+                parsed.path,
+                queryParameters: parsed.queryParameters,
+              );
+        final String? existingVersion = resolved.queryParameters['v']?.trim();
+        if (existingVersion != null && existingVersion.isNotEmpty) {
+          return resolved;
+        }
+        if (_avatarVersion == 0) {
+          return resolved;
+        }
+        return resolved.replace(
+          queryParameters: <String, String>{
+            ...resolved.queryParameters,
+            'v': '$_avatarVersion',
+          },
+        );
+      }
+    }
     final Uri base = _profileRepository.avatarUri(current.userUuidId);
-    if (_avatarVersion == 0) {
+    final String? ref = current.avatarReference?.trim();
+    final String? fallbackVersion = _avatarVersion > 0
+        ? '$_avatarVersion'
+        : (ref != null && ref.isNotEmpty && !ref.contains(':') ? ref : null);
+    if (fallbackVersion == null) {
       return base;
     }
     return base.replace(
       queryParameters: <String, String>{
         ...base.queryParameters,
-        'v': '$_avatarVersion',
+        'v': fallbackVersion,
       },
     );
   }
@@ -297,6 +328,19 @@ class ProfileController extends ChangeNotifier {
         );
       }
       _avatarVersion++;
+      try {
+        final UserProfile refreshed = await _profileRepository.fetchProfile();
+        if (refreshed.hasAvatar) {
+          _profile = refreshed;
+          _session = AuthSessionState.authenticated(
+            userUuidId: refreshed.userUuidId,
+            email: refreshed.email,
+            displayName: refreshed.displayName,
+          );
+        }
+      } catch (_) {
+        // Immediate in-memory update already reflects the uploaded avatar.
+      }
       _lastFeedbackMessage = const ApiMessage(
         code: 'avatar_uploaded',
         text: 'Shared avatar updated across all Asodya apps.',

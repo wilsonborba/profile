@@ -238,8 +238,11 @@ void main() {
       final VersionLoader loader = VersionLoader(client: client);
       final AppVersionInfo info = await loader.load();
 
-      expect(info.version, '1.0.0');
-      expect(info.formatSingleLine(), startsWith('v1.0.0 \u00B7 '));
+      expect(info.version, profileSettings.fallbackVersion);
+      expect(
+        info.formatSingleLine(),
+        startsWith('v${profileSettings.fallbackVersion} \u00B7 '),
+      );
       expect(info.formatSingleLine(), endsWith(' ICT'));
     });
 
