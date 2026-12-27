@@ -1,6 +1,7 @@
 import 'package:asodya_ui/asodya_ui.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/i18n/profile_strings.dart';
 import '../../../../domain/models/user_profile.dart';
 import '../../components/profile_section_header.dart';
 import '../../handlers/profile_portal_handler.dart';
@@ -15,6 +16,7 @@ class ProfileAccountSection extends StatefulWidget {
     required this.handler,
     required this.isSaving,
     required this.onNavigateToAvatar,
+    this.strings = ProfileStrings.en,
     this.avatarImageProviderOverride,
     this.onDirtyChanged,
   });
@@ -23,6 +25,7 @@ class ProfileAccountSection extends StatefulWidget {
   final ProfilePortalHandler handler;
   final bool isSaving;
   final VoidCallback onNavigateToAvatar;
+  final ProfileStrings strings;
   final ImageProvider? avatarImageProviderOverride;
   final ValueChanged<bool>? onDirtyChanged;
 
@@ -245,6 +248,7 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
   @override
   Widget build(BuildContext context) {
     final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
+    final ProfileStrings s = widget.strings;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -252,24 +256,24 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
         SizedBox(
           width: double.infinity,
           child: ProfileSectionHeader(
-            title: ProfileSection.account.title,
-            subtitle: ProfileSection.account.subtitle,
+            title: s.sectionTitle(ProfileSection.account.id),
+            subtitle: s.sectionSubtitle(ProfileSection.account.id),
             badge: _isDirty
-                ? const AsodyaBadge(
-                    key: ValueKey<String>('account_unsaved_badge'),
-                    label: 'Unsaved changes',
+                ? AsodyaBadge(
+                    key: const ValueKey<String>('account_unsaved_badge'),
+                    label: s.unsavedChanges,
                     tone: AsodyaBadgeTone.warning,
                     showDot: true,
                   )
-                : const AsodyaBadge(
-                    key: ValueKey<String>('account_synced_badge'),
-                    label: 'Synced',
+                : AsodyaBadge(
+                    key: const ValueKey<String>('account_synced_badge'),
+                    label: s.synced,
                     tone: AsodyaBadgeTone.success,
                     showDot: true,
                   ),
             trailing: AsodyaButton(
               key: const ValueKey<String>('account_refresh_button'),
-              label: 'Refresh',
+              label: s.refresh,
               size: AsodyaButtonSize.small,
               variant: AsodyaButtonVariant.secondary,
               leading: AsodyaIcon(
@@ -283,16 +287,16 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
         ),
         if (_isDirty) ...<Widget>[
           const SizedBox(height: AsodyaSpacing.lg),
-          _buildUnsavedActionBar(context, colors),
+          _buildUnsavedActionBar(context, colors, s),
         ],
         const SizedBox(height: AsodyaSpacing.xl),
-        _buildIdentitySummarySection(context, colors),
+        _buildIdentitySummarySection(context, colors, s),
         const SizedBox(height: AsodyaSpacing.xxl),
-        _buildPersonalDetailsSection(context, colors),
+        _buildPersonalDetailsSection(context, colors, s),
         const SizedBox(height: AsodyaSpacing.xxl),
-        _buildAddressRegionSection(context, colors),
+        _buildAddressRegionSection(context, colors, s),
         const SizedBox(height: AsodyaSpacing.xxl),
-        _buildPreferencesSection(context, colors),
+        _buildPreferencesSection(context, colors, s),
         const SizedBox(height: AsodyaSpacing.xxl),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
@@ -303,7 +307,7 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
             children: <Widget>[
               AsodyaButton(
                 key: const ValueKey<String>('account_save_button'),
-                label: 'Save Changes',
+                label: s.saveChanges,
                 variant: AsodyaButtonVariant.primary,
                 loading: widget.isSaving,
                 leading: AsodyaIcon(
@@ -318,7 +322,7 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
               ),
               AsodyaButton(
                 key: const ValueKey<String>('account_discard_button'),
-                label: 'Discard',
+                label: s.discard,
                 variant: AsodyaButtonVariant.ghost,
                 onPressed: (_isDirty && !widget.isSaving)
                     ? discardPendingChanges
@@ -334,6 +338,7 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
   Widget _buildUnsavedActionBar(
     BuildContext context,
     AsodyaColorTokens colors,
+    ProfileStrings s,
   ) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final AsodyaSemanticColorSet warning = colors.semantic.warning;
@@ -368,8 +373,8 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
               Flexible(
                 child: Text(
                   hasErrors
-                      ? 'Fix ${_fieldErrors.length} validation error(s) before saving.'
-                      : 'You have unsaved profile changes.',
+                      ? s.fixValidationErrors(_fieldErrors.length)
+                      : s.unsavedProfileChanges,
                   style: textTheme.bodyMedium?.copyWith(
                     color: warning.restInk,
                     fontWeight: FontWeight.w600,
@@ -384,14 +389,14 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
             children: <Widget>[
               AsodyaButton(
                 key: const ValueKey<String>('account_dirty_discard_button'),
-                label: 'Discard',
+                label: s.discard,
                 size: AsodyaButtonSize.small,
                 variant: AsodyaButtonVariant.ghost,
                 onPressed: widget.isSaving ? null : discardPendingChanges,
               ),
               AsodyaButton(
                 key: const ValueKey<String>('account_dirty_save_button'),
-                label: 'Save Changes',
+                label: s.saveChanges,
                 size: AsodyaButtonSize.small,
                 variant: AsodyaButtonVariant.secondary,
                 loading: widget.isSaving,
@@ -409,6 +414,7 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
   Widget _buildIdentitySummarySection(
     BuildContext context,
     AsodyaColorTokens colors,
+    ProfileStrings s,
   ) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final UserProfile profile = widget.profile;
@@ -416,13 +422,13 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
 
     return AsodyaCanvasSection(
       key: const ValueKey<String>('account_identity_card'),
-      title: 'Identity Summary',
-      lead: 'Your unified Asodya account identity and sign-in metadata.',
+      title: s.accountIdentityTitle,
+      lead: s.accountIdentityLead,
       showTopDivider: false,
       maxWidth: 640,
       trailing: AsodyaButton(
         key: const ValueKey<String>('account_manage_avatar_button'),
-        label: 'Manage Shared Avatar',
+        label: s.manageSharedAvatar,
         size: AsodyaButtonSize.small,
         variant: AsodyaButtonVariant.secondary,
         leading: AsodyaIcon(
@@ -488,18 +494,18 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
             runSpacing: AsodyaSpacing.xs,
             children: <Widget>[
               AsodyaBadge(
-                label: isAdmin ? 'Administrator' : 'Member',
+                label: isAdmin ? s.administratorBadge : s.memberBadge,
                 tone: isAdmin ? AsodyaBadgeTone.info : AsodyaBadgeTone.neutral,
               ),
               AsodyaBadge(
-                label: profile.isActive ? 'Active account' : 'Inactive',
+                label: profile.isActive ? s.activeAccount : s.inactiveAccount,
                 tone: profile.isActive
                     ? AsodyaBadgeTone.success
                     : AsodyaBadgeTone.danger,
                 showDot: true,
               ),
               AsodyaBadge(
-                label: profile.hasAvatar ? 'Avatar active' : 'No avatar',
+                label: profile.hasAvatar ? s.avatarActiveBadge : s.noAvatarBadge,
                 tone: profile.hasAvatar
                     ? AsodyaBadgeTone.info
                     : AsodyaBadgeTone.neutral,
@@ -512,12 +518,12 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
           _buildReadOnlyRow(
             context,
             colors,
-            label: 'Account UUID',
+            label: s.accountIdLabel,
             value: profile.userUuidId,
             mono: true,
             trailing: IconButton(
               key: const ValueKey<String>('copy_user_uuid_button'),
-              tooltip: _copiedUuid ? 'Copied' : 'Copy UUID',
+              tooltip: _copiedUuid ? s.copiedTooltip : s.copyIdTooltip,
               visualDensity: VisualDensity.compact,
               onPressed: _copyUserUuid,
               icon: AsodyaIcon(
@@ -531,15 +537,21 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
           _buildReadOnlyRow(
             context,
             colors,
-            label: 'Joined',
-            value: ProfilePortalHandler.formatIsoTimestamp(profile.dateJoined),
+            label: s.joinedLabel,
+            value: ProfilePortalHandler.formatIsoTimestamp(
+              profile.dateJoined,
+              fallback: s.notRecorded,
+            ),
           ),
           const SizedBox(height: AsodyaSpacing.sm),
           _buildReadOnlyRow(
             context,
             colors,
-            label: 'Last sign-in',
-            value: ProfilePortalHandler.formatIsoTimestamp(profile.lastLogin),
+            label: s.lastSignInLabel,
+            value: ProfilePortalHandler.formatIsoTimestamp(
+              profile.lastLogin,
+              fallback: s.notRecorded,
+            ),
           ),
         ],
       ),
@@ -549,14 +561,14 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
   Widget _buildPersonalDetailsSection(
     BuildContext context,
     AsodyaColorTokens colors,
+    ProfileStrings s,
   ) {
     final int bioLength = _bioController.text.runes.length;
 
     return AsodyaCanvasSection(
       key: const ValueKey<String>('account_personal_card'),
-      title: 'Personal Details',
-      lead:
-          'Update your name, contact phone, and short bio shown across Asodya.',
+      title: s.personalDetailsTitle,
+      lead: s.personalDetailsLead,
       showTopDivider: true,
       maxWidth: 640,
       child: Column(
@@ -568,16 +580,16 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
               final bool sideBySide = box.maxWidth >= 380;
               final Widget firstField = _buildTextField(
                 fieldKey: const ValueKey<String>('field_first_name'),
-                label: 'First name',
+                label: s.firstNameLabel,
                 controller: _firstNameController,
-                errorText: _fieldErrors['first_name'],
+                errorText: _localizedFieldError('first_name', s),
                 hintText: 'Alex',
               );
               final Widget lastField = _buildTextField(
                 fieldKey: const ValueKey<String>('field_last_name'),
-                label: 'Last name',
+                label: s.lastNameLabel,
                 controller: _lastNameController,
-                errorText: _fieldErrors['last_name'],
+                errorText: _localizedFieldError('last_name', s),
                 hintText: 'Costa',
               );
               if (sideBySide) {
@@ -602,21 +614,21 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
           const SizedBox(height: AsodyaSpacing.md),
           _buildTextField(
             fieldKey: const ValueKey<String>('field_phone_number'),
-            label: 'Phone number',
+            label: s.phoneLabel,
             controller: _phoneController,
-            errorText: _fieldErrors['phone_number'],
+            errorText: _localizedFieldError('phone_number', s),
             hintText: '+66 80-000-0000',
-            helperText: 'Up to 32 characters using digits, spaces, +, -, (, or ).',
+            helperText: s.phoneHelper,
             keyboardType: TextInputType.phone,
           ),
           const SizedBox(height: AsodyaSpacing.md),
           _buildTextField(
             fieldKey: const ValueKey<String>('field_bio'),
-            label: 'Bio',
+            label: s.bioLabel,
             controller: _bioController,
-            errorText: _fieldErrors['bio'],
-            hintText: 'Tell teammates what you build or focus on.',
-            helperText: '$bioLength / 2000 characters',
+            errorText: _localizedFieldError('bio', s),
+            hintText: s.bioHint,
+            helperText: s.bioCountHelper(bioLength),
             maxLines: 4,
             minLines: 3,
           ),
@@ -628,11 +640,12 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
   Widget _buildAddressRegionSection(
     BuildContext context,
     AsodyaColorTokens colors,
+    ProfileStrings s,
   ) {
     return AsodyaCanvasSection(
       key: const ValueKey<String>('account_address_card'),
-      title: 'Address and Region',
-      lead: 'Optional address fields stored in your unified profile record.',
+      title: s.addressRegionTitle,
+      lead: s.addressRegionLead,
       showTopDivider: true,
       maxWidth: 640,
       child: Column(
@@ -641,10 +654,10 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
         children: <Widget>[
           _buildTextField(
             fieldKey: const ValueKey<String>('field_address_line'),
-            label: 'Address line',
+            label: s.addressLineLabel,
             controller: _addressController,
-            errorText: _fieldErrors['address_line'],
-            hintText: 'Street address or suite',
+            errorText: _localizedFieldError('address_line', s),
+            hintText: s.addressLineHint,
           ),
           const SizedBox(height: AsodyaSpacing.md),
           LayoutBuilder(
@@ -652,16 +665,16 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
               final bool sideBySide = box.maxWidth >= 380;
               final Widget cityField = _buildTextField(
                 fieldKey: const ValueKey<String>('field_city'),
-                label: 'City',
+                label: s.cityLabel,
                 controller: _cityController,
-                errorText: _fieldErrors['city'],
+                errorText: _localizedFieldError('city', s),
                 hintText: 'Bangkok',
               );
               final Widget regionField = _buildTextField(
                 fieldKey: const ValueKey<String>('field_state_region'),
-                label: 'State or region',
+                label: s.stateRegionLabel,
                 controller: _stateRegionController,
-                errorText: _fieldErrors['state_region'],
+                errorText: _localizedFieldError('state_region', s),
                 hintText: 'Bangkok',
               );
               if (sideBySide) {
@@ -689,18 +702,18 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
               final bool sideBySide = box.maxWidth >= 380;
               final Widget postalField = _buildTextField(
                 fieldKey: const ValueKey<String>('field_postal_code'),
-                label: 'Postal code',
+                label: s.postalCodeLabel,
                 controller: _postalCodeController,
-                errorText: _fieldErrors['postal_code'],
+                errorText: _localizedFieldError('postal_code', s),
                 hintText: '10110',
               );
               final Widget countryField = _buildTextField(
                 fieldKey: const ValueKey<String>('field_country_code'),
-                label: 'Country code',
+                label: s.countryCodeLabel,
                 controller: _countryCodeController,
-                errorText: _fieldErrors['country_code'],
+                errorText: _localizedFieldError('country_code', s),
                 hintText: 'TH',
-                helperText: '2 to 8 ASCII letters (for example TH, US, BR).',
+                helperText: s.countryCodeHelper,
               );
               if (sideBySide) {
                 return Row(
@@ -726,17 +739,25 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
     );
   }
 
+  String? _localizedFieldError(String field, ProfileStrings s) {
+    final String? raw = _fieldErrors[field];
+    if (raw == null) {
+      return null;
+    }
+    return s.localizeValidation(field, raw);
+  }
+
   Widget _buildPreferencesSection(
     BuildContext context,
     AsodyaColorTokens colors,
+    ProfileStrings s,
   ) {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return AsodyaCanvasSection(
       key: const ValueKey<String>('account_preferences_card'),
-      title: 'Preferences',
-      lead:
-          'Sync language, timezone, theme mode, and 3D presentation across Asodya.',
+      title: s.preferencesTitle,
+      lead: s.preferencesLead,
       showTopDivider: true,
       maxWidth: 640,
       child: Column(
@@ -745,9 +766,9 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
         children: <Widget>[
           _buildTextField(
             fieldKey: const ValueKey<String>('field_timezone'),
-            label: 'Timezone',
+            label: s.timezoneLabel,
             controller: _timezoneController,
-            errorText: _fieldErrors['timezone'],
+            errorText: _localizedFieldError('timezone', s),
             hintText: 'Asia/Bangkok',
           ),
           const SizedBox(height: AsodyaSpacing.xs),
@@ -770,9 +791,9 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
           const SizedBox(height: AsodyaSpacing.md),
           _buildTextField(
             fieldKey: const ValueKey<String>('field_locale'),
-            label: 'Locale',
+            label: s.localeLabel,
             controller: _localeController,
-            errorText: _fieldErrors['locale'],
+            errorText: _localizedFieldError('locale', s),
             hintText: 'en',
           ),
           const SizedBox(height: AsodyaSpacing.xs),
@@ -794,7 +815,7 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
           ),
           const SizedBox(height: AsodyaSpacing.lg),
           Text(
-            'Theme mode',
+            s.themeModeLabel,
             style: textTheme.labelLarge?.copyWith(color: colors.inkPrimary),
           ),
           const SizedBox(height: AsodyaSpacing.sm),
@@ -804,7 +825,8 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
             children: <Widget>[
               _ThemeModeOption(
                 key: const ValueKey<String>('theme_mode_system'),
-                label: 'System',
+                label: s.themeSystem,
+                semanticLabel: s.themeModeSemantic(s.themeSystem),
                 icon: AsodyaIcons.deviceDesktop,
                 selected: _themeMode == ProfileThemeMode.system,
                 onTap: () {
@@ -814,7 +836,8 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
               ),
               _ThemeModeOption(
                 key: const ValueKey<String>('theme_mode_light'),
-                label: 'Light',
+                label: s.themeLight,
+                semanticLabel: s.themeModeSemantic(s.themeLight),
                 icon: AsodyaIcons.sun,
                 selected: _themeMode == ProfileThemeMode.light,
                 onTap: () {
@@ -824,7 +847,8 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
               ),
               _ThemeModeOption(
                 key: const ValueKey<String>('theme_mode_dark'),
-                label: 'Dark',
+                label: s.themeDark,
+                semanticLabel: s.themeModeSemantic(s.themeDark),
                 icon: AsodyaIcons.moon,
                 selected: _themeMode == ProfileThemeMode.dark,
                 onTap: () {
@@ -845,14 +869,14 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Minimal 3D mode',
+                      s.minimal3dTitle,
                       style: textTheme.labelLarge?.copyWith(
                         color: colors.inkPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Show crisp 2D vector icons instead of 3D illustrations in empty states.',
+                      s.minimal3dBody,
                       style: textTheme.bodySmall?.copyWith(
                         color: colors.inkMuted,
                       ),
@@ -969,12 +993,14 @@ class _ThemeModeOption extends StatelessWidget {
   const _ThemeModeOption({
     super.key,
     required this.label,
+    required this.semanticLabel,
     required this.icon,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
+  final String semanticLabel;
   final AsodyaIconData icon;
   final bool selected;
   final VoidCallback onTap;
@@ -987,7 +1013,7 @@ class _ThemeModeOption extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: '$label theme mode',
+      label: semanticLabel,
       child: Material(
         color: selected ? colors.surfaceL2 : colors.surfaceL1,
         borderRadius: AsodyaRadius.controlBorder,

@@ -73,12 +73,23 @@ class _ProfileAppState extends State<ProfileApp> {
           themeMode: _mapThemeMode(_controller.effectiveThemeMode),
           theme: AsodyaTheme.light(minimal3dMode: minimal3d),
           darkTheme: AsodyaTheme.dark(minimal3dMode: minimal3d),
-          home: ProfileBootstrapScreen(
-            controller: _controller,
-            launchUri: widget.launchUri,
-            origin: widget.origin,
-            initialSection: widget.initialSection,
-            avatarImageProviderOverride: widget.avatarImageProviderOverride,
+          onGenerateRoute: (RouteSettings _) => MaterialPageRoute<void>(
+            builder: (_) => ProfileBootstrapScreen(
+              controller: _controller,
+              launchUri: widget.launchUri,
+              origin: widget.origin,
+              initialSection: widget.initialSection,
+              avatarImageProviderOverride: widget.avatarImageProviderOverride,
+            ),
+          ),
+          onUnknownRoute: (RouteSettings _) => MaterialPageRoute<void>(
+            builder: (_) => ProfileBootstrapScreen(
+              controller: _controller,
+              launchUri: widget.launchUri,
+              origin: widget.origin,
+              initialSection: widget.initialSection,
+              avatarImageProviderOverride: widget.avatarImageProviderOverride,
+            ),
           ),
         );
       },

@@ -414,8 +414,8 @@ void main() {
       expect(find.byType(AsodyaWorkspaceShell), findsOneWidget);
       expect(find.text('Profile'), findsWidgets);
       expect(find.textContaining('Asodya Profile'), findsNothing);
-      expect(find.text('Alex Costa'), findsOneWidget);
-      expect(find.text('alex@asodya.com'), findsOneWidget);
+      expect(find.text('Alex Costa'), findsWidgets);
+      expect(find.text('alex@asodya.com'), findsWidgets);
       expect(find.text('Avatar active'), findsOneWidget);
 
       final MaterialApp app = tester.widget<MaterialApp>(
@@ -506,5 +506,119 @@ void main() {
       expect(redirects.single.path, '/login');
       expect(redirects.single.queryParameters['app_context'], isNotEmpty);
     });
+
+    testWidgets(
+      'preserves launchUri /sync?auth_exchange_token and redeems POST /apps/api/v1/exchange even if browser URI is rewritten to /',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final List<Map<String, dynamic>> exchangeBodies =
+            <Map<String, dynamic>>[];
+        final List<String> historyReplacements = <String>[];
+        bool exchanged = false;
+
+        final MockClient mockHttp = MockClient((http.Request request) async {
+          if (request.url.path == '/version.json') {
+            return http.Response('', 404);
+          }
+          if (request.method == 'POST' &&
+              request.url.path == '/apps/api/v1/exchange') {
+            exchangeBodies.add(
+              jsonDecode(request.body) as Map<String, dynamic>,
+            );
+            exchanged = true;
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'message': 'Success',
+                'data': null,
+              }),
+              200,
+            );
+          }
+          if (request.method == 'GET' &&
+              request.url.path == '/user/profile/v1/') {
+            if (!exchanged) {
+              return http.Response(
+                jsonEncode(<String, dynamic>{
+                  'message': <String, dynamic>{
+                    'code': 'authentication_required',
+                    'text': 'Auth required.',
+                  },
+                  'data': null,
+                }),
+                401,
+              );
+            }
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'message': <String, dynamic>{
+                  'code': 'profile_retrieved',
+                  'text': 'ok',
+                },
+                'data': _profilePayload(),
+              }),
+              200,
+            );
+          }
+          if (request.method == 'GET' &&
+              request.url.path == '/apps/domain/v1/legal/status') {
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'message': 'ok',
+                'data': <String, dynamic>{
+                  'terms_of_service': <String, dynamic>{
+                    'accepted': true,
+                    'version': '2026-09-14',
+                    'accepted_at': '2026-10-01T00:00:00Z',
+                    'current_version': '2026-09-14',
+                  },
+                  'privacy_policy': <String, dynamic>{
+                    'accepted': true,
+                    'version': '2026-09-14',
+                    'accepted_at': '2026-10-01T00:00:00Z',
+                    'current_version': '2026-09-14',
+                  },
+                },
+              }),
+              200,
+            );
+          }
+          return http.Response('', 500);
+        });
+
+        final ProfileController controller = ProfileController.create(
+          httpClient: mockHttp,
+          platform: _fakePlatform(
+            cookies: <String, String>{'csrf': 'csrf-sync'},
+            redirects: <Uri>[],
+            historyReplacements: historyReplacements,
+            // Simulated browser URI already stripped back to '/' before bootstrap.
+            currentUri: Uri.parse('https://profile.asodya.com/'),
+          ),
+          settings: settings,
+        );
+
+        await tester.pumpWidget(
+          ProfileApp(
+            controller: controller,
+            launchUri: Uri.parse(
+              'https://profile.asodya.com/sync?auth_exchange_token=tok_123',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(exchangeBodies, <Map<String, dynamic>>[
+          <String, dynamic>{
+            'auth_exchange_token': 'tok_123',
+            'app': 'profile',
+          },
+        ]);
+        expect(historyReplacements, <String>['/']);
+        expect(find.byType(AsodyaWorkspaceShell), findsOneWidget);
+      },
+    );
   });
 }

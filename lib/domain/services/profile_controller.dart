@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/i18n/profile_strings.dart';
 import '../../core/logs.dart';
 import '../../core/settings.dart';
 import '../../core/utils/api_envelope.dart';
@@ -40,7 +41,16 @@ class ProfileController extends ChangeNotifier {
        _authRepository = authRepository,
        _versionLoader = versionLoader,
        _browserPlatform = browserPlatform,
-       _versionInfo = AppVersionInfo.fallback(settings);
+       _versionInfo = AppVersionInfo.fallback(settings),
+       _languageCode = ProfileStrings.normalizeLanguageCode(
+         browserPlatform.readStorage(languageStorageKey),
+       ),
+       _localThemeOverride = ProfileThemeMode.tryParse(
+         browserPlatform.readStorage(themeStorageKey),
+       );
+
+  static const String languageStorageKey = 'profile.ui.language';
+  static const String themeStorageKey = 'profile.ui.theme';
 
   /// Wires the full production DDD stack (DAL + repositories + controller).
   factory ProfileController.create({
@@ -90,6 +100,7 @@ class ProfileController extends ChangeNotifier {
   UserProfile? _profile;
   LegalConsentStatus? _legalStatus;
   AppVersionInfo _versionInfo;
+  String _languageCode;
   ProfileThemeMode? _localThemeOverride;
   bool _isLoadingProfile = false;
   bool _isSavingProfile = false;
@@ -106,6 +117,9 @@ class ProfileController extends ChangeNotifier {
   UserProfile? get profile => _profile;
   LegalConsentStatus? get legalStatus => _legalStatus;
   AppVersionInfo get versionInfo => _versionInfo;
+  String get languageCode => _languageCode;
+  ProfileStrings get strings => ProfileStrings.forCode(_languageCode);
+  Uri get currentPlatformUri => _browserPlatform.currentUri();
   bool get isLoadingProfile => _isLoadingProfile;
   bool get isSavingProfile => _isSavingProfile;
   bool get isUploadingAvatar => _isUploadingAvatar;
@@ -286,6 +300,17 @@ class ProfileController extends ChangeNotifier {
     }
   }
 
+  /// Switches active UI language (`en`, `pt`, or `th`) and persists it to browser storage.
+  void setLanguage(String code) {
+    final String normalized = ProfileStrings.normalizeLanguageCode(code);
+    _browserPlatform.writeStorage(languageStorageKey, normalized);
+    if (_languageCode == normalized) {
+      return;
+    }
+    _languageCode = normalized;
+    notifyListeners();
+  }
+
   /// Toggles between Light and Dark theme mode.
   ///
   /// When authenticated, persists via `PATCH /user/profile/v1/`. When on the
@@ -296,6 +321,7 @@ class ProfileController extends ChangeNotifier {
         currentlyDark ? ProfileThemeMode.light : ProfileThemeMode.dark;
     if (_profile == null) {
       _localThemeOverride = nextMode;
+      _browserPlatform.writeStorage(themeStorageKey, nextMode.apiValue);
       notifyListeners();
       return Future<bool>.value(true);
     }
@@ -520,6 +546,16 @@ class ProfileController extends ChangeNotifier {
       final UserProfile loadedProfile = await _profileRepository.fetchProfile();
       _profile = loadedProfile;
       _localThemeOverride = null;
+      final String? storedLang = _browserPlatform.readStorage(
+        languageStorageKey,
+      );
+      if ((storedLang == null || storedLang.trim().isEmpty) &&
+          loadedProfile.locale != null &&
+          loadedProfile.locale!.trim().isNotEmpty) {
+        _languageCode = ProfileStrings.normalizeLanguageCode(
+          loadedProfile.locale,
+        );
+      }
       _session = AuthSessionState.authenticated(
         userUuidId: loadedProfile.userUuidId,
         email: loadedProfile.email,
