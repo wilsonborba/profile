@@ -13,11 +13,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "v0.2.0"
-      resolved-ref: "5457565e88b1ab127636a4560958f41e66035857"
+      ref: "v0.3.0"
+      resolved-ref: "7b42af51ff60cf9515265771ccae237e0cea1f59"
       url: "https://github.com/wilsonborba/asodya_ui.git"
     source: git
-    version: "0.2.0"
+    version: "0.3.0"
   async:
     dependency: transitive
     description:

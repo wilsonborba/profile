@@ -29,39 +29,42 @@ class ProfileLegalConsentSection extends StatelessWidget {
     final int pendingCount = status?.pendingDocuments.length ?? 0;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        ProfileSectionHeader(
-          title: ProfileSection.legal.title,
-          subtitle: ProfileSection.legal.subtitle,
-          badge: status == null
-              ? const AsodyaBadge(
-                  key: ValueKey<String>('legal_status_unavailable_badge'),
-                  label: 'Unavailable',
-                  tone: AsodyaBadgeTone.neutral,
-                )
-              : AsodyaBadge(
-                  key: const ValueKey<String>('legal_status_summary_badge'),
-                  label: status.allAccepted
-                      ? 'All current'
-                      : '$pendingCount pending',
-                  tone: status.allAccepted
-                      ? AsodyaBadgeTone.success
-                      : AsodyaBadgeTone.warning,
-                  showDot: true,
-                ),
-          trailing: AsodyaButton(
-            key: const ValueKey<String>('legal_refresh_button'),
-            label: 'Refresh',
-            size: AsodyaButtonSize.small,
-            variant: AsodyaButtonVariant.secondary,
-            loading: isUpdating,
-            leading: AsodyaIcon(
-              AsodyaIcons.refresh,
-              size: 14,
-              color: colors.inkPrimary,
+        SizedBox(
+          width: double.infinity,
+          child: ProfileSectionHeader(
+            title: ProfileSection.legal.title,
+            subtitle: ProfileSection.legal.subtitle,
+            badge: status == null
+                ? const AsodyaBadge(
+                    key: ValueKey<String>('legal_status_unavailable_badge'),
+                    label: 'Unavailable',
+                    tone: AsodyaBadgeTone.neutral,
+                  )
+                : AsodyaBadge(
+                    key: const ValueKey<String>('legal_status_summary_badge'),
+                    label: status.allAccepted
+                        ? 'All current'
+                        : '$pendingCount pending',
+                    tone: status.allAccepted
+                        ? AsodyaBadgeTone.success
+                        : AsodyaBadgeTone.warning,
+                    showDot: true,
+                  ),
+            trailing: AsodyaButton(
+              key: const ValueKey<String>('legal_refresh_button'),
+              label: 'Refresh',
+              size: AsodyaButtonSize.small,
+              variant: AsodyaButtonVariant.secondary,
+              loading: isUpdating,
+              leading: AsodyaIcon(
+                AsodyaIcons.refresh,
+                size: 14,
+                color: colors.inkPrimary,
+              ),
+              onPressed: isUpdating ? null : handler.refreshLegalStatus,
             ),
-            onPressed: isUpdating ? null : handler.refreshLegalStatus,
           ),
         ),
         const SizedBox(height: AsodyaSpacing.xl),
@@ -82,119 +85,94 @@ class ProfileLegalConsentSection extends StatelessWidget {
             ),
           )
         else
-          LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints constraints) {
-              final bool twoColumn = constraints.maxWidth >= 960;
-              final Widget termsCard = _LegalDocumentCard(
-                type: LegalDocumentType.termsOfService,
-                record: status.termsOfService,
-                documentUri: settings.termsOfServiceUri,
-                handler: handler,
-                isUpdating: isUpdating,
-              );
-              final Widget privacyCard = _LegalDocumentCard(
-                type: LegalDocumentType.privacyPolicy,
-                record: status.privacyPolicy,
-                documentUri: settings.privacyPolicyUri,
-                handler: handler,
-                isUpdating: isUpdating,
-              );
-
-              if (twoColumn) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(child: termsCard),
-                    const SizedBox(width: AsodyaSpacing.xl),
-                    Expanded(child: privacyCard),
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  termsCard,
-                  const SizedBox(height: AsodyaSpacing.xl),
-                  privacyCard,
-                ],
-              );
-            },
+          AsodyaCanvasSection(
+            title: 'Consent Records',
+            lead: 'Review document versions and record required acceptance.',
+            showTopDivider: false,
+            maxWidth: 640,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                _LegalDocumentRow(
+                  type: LegalDocumentType.termsOfService,
+                  record: status.termsOfService,
+                  documentUri: settings.termsOfServiceUri,
+                  handler: handler,
+                  isUpdating: isUpdating,
+                  showBottomDivider: true,
+                ),
+                _LegalDocumentRow(
+                  type: LegalDocumentType.privacyPolicy,
+                  record: status.privacyPolicy,
+                  documentUri: settings.privacyPolicyUri,
+                  handler: handler,
+                  isUpdating: isUpdating,
+                  showBottomDivider: false,
+                ),
+              ],
+            ),
           ),
-        const SizedBox(height: AsodyaSpacing.xl),
-        _buildCentralResourcesCard(context, colors, settings),
+        const SizedBox(height: AsodyaSpacing.xxl),
+        _buildCentralResourcesSection(context, settings),
       ],
     );
   }
 
-  Widget _buildCentralResourcesCard(
+  Widget _buildCentralResourcesSection(
     BuildContext context,
-    AsodyaColorTokens colors,
     ProfileSettings settings,
   ) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
+    final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
 
-    return AsodyaCard(
+    return AsodyaCanvasSection(
       key: const ValueKey<String>('legal_central_resources_card'),
-      accentEdge: AsodyaAccentEdge.left,
-      accentColor: colors.brandCyan,
-      maxWidth: AsodyaSpacing.formMaxWidth,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+      title: 'Central Asodya Policies',
+      lead:
+          'Official legal documents and consent details are published centrally on asodya.com.',
+      showTopDivider: true,
+      maxWidth: 640,
+      child: Wrap(
+        spacing: AsodyaSpacing.sm,
+        runSpacing: AsodyaSpacing.sm,
         children: <Widget>[
-          Text(
-            'Central Asodya Policies',
-            style: textTheme.titleMedium?.copyWith(color: colors.inkPrimary),
+          AsodyaButton(
+            key: const ValueKey<String>('legal_link_privacy'),
+            label: 'Privacy Policy',
+            size: AsodyaButtonSize.small,
+            variant: AsodyaButtonVariant.secondary,
+            trailing: AsodyaIcon(
+              AsodyaIcons.externalLink,
+              size: 13,
+              color: colors.inkPrimary,
+            ),
+            onPressed: () =>
+                handler.openExternalUri(settings.privacyPolicyUri),
           ),
-          const SizedBox(height: AsodyaSpacing.xs),
-          Text(
-            'Official legal documents and consent details are published centrally on asodya.com.',
-            style: textTheme.bodySmall?.copyWith(color: colors.inkMuted),
+          AsodyaButton(
+            key: const ValueKey<String>('legal_link_terms'),
+            label: 'Terms of Service',
+            size: AsodyaButtonSize.small,
+            variant: AsodyaButtonVariant.secondary,
+            trailing: AsodyaIcon(
+              AsodyaIcons.externalLink,
+              size: 13,
+              color: colors.inkPrimary,
+            ),
+            onPressed: () =>
+                handler.openExternalUri(settings.termsOfServiceUri),
           ),
-          const SizedBox(height: AsodyaSpacing.lg),
-          Wrap(
-            spacing: AsodyaSpacing.sm,
-            runSpacing: AsodyaSpacing.sm,
-            children: <Widget>[
-              AsodyaButton(
-                key: const ValueKey<String>('legal_link_privacy'),
-                label: 'Privacy Policy',
-                size: AsodyaButtonSize.small,
-                variant: AsodyaButtonVariant.secondary,
-                trailing: AsodyaIcon(
-                  AsodyaIcons.externalLink,
-                  size: 13,
-                  color: colors.inkPrimary,
-                ),
-                onPressed: () =>
-                    handler.openExternalUri(settings.privacyPolicyUri),
-              ),
-              AsodyaButton(
-                key: const ValueKey<String>('legal_link_terms'),
-                label: 'Terms of Service',
-                size: AsodyaButtonSize.small,
-                variant: AsodyaButtonVariant.secondary,
-                trailing: AsodyaIcon(
-                  AsodyaIcons.externalLink,
-                  size: 13,
-                  color: colors.inkPrimary,
-                ),
-                onPressed: () =>
-                    handler.openExternalUri(settings.termsOfServiceUri),
-              ),
-              AsodyaButton(
-                key: const ValueKey<String>('legal_link_consent'),
-                label: 'Consent Overview',
-                size: AsodyaButtonSize.small,
-                variant: AsodyaButtonVariant.secondary,
-                trailing: AsodyaIcon(
-                  AsodyaIcons.externalLink,
-                  size: 13,
-                  color: colors.inkPrimary,
-                ),
-                onPressed: () => handler.openExternalUri(settings.consentUri),
-              ),
-            ],
+          AsodyaButton(
+            key: const ValueKey<String>('legal_link_consent'),
+            label: 'Consent Overview',
+            size: AsodyaButtonSize.small,
+            variant: AsodyaButtonVariant.secondary,
+            trailing: AsodyaIcon(
+              AsodyaIcons.externalLink,
+              size: 13,
+              color: colors.inkPrimary,
+            ),
+            onPressed: () => handler.openExternalUri(settings.consentUri),
           ),
         ],
       ),
@@ -202,13 +180,14 @@ class ProfileLegalConsentSection extends StatelessWidget {
   }
 }
 
-class _LegalDocumentCard extends StatelessWidget {
-  const _LegalDocumentCard({
+class _LegalDocumentRow extends StatelessWidget {
+  const _LegalDocumentRow({
     required this.type,
     required this.record,
     required this.documentUri,
     required this.handler,
     required this.isUpdating,
+    required this.showBottomDivider,
   });
 
   final LegalDocumentType type;
@@ -216,6 +195,7 @@ class _LegalDocumentCard extends StatelessWidget {
   final Uri documentUri;
   final ProfilePortalHandler handler;
   final bool isUpdating;
+  final bool showBottomDivider;
 
   @override
   Widget build(BuildContext context) {
@@ -223,15 +203,15 @@ class _LegalDocumentCard extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final LegalDocumentConsent? current = record;
     final bool requiresAcceptance = current == null || current.requiresAcceptance;
-    final Color accentColor = requiresAcceptance
-        ? colors.semantic.warning.accent
-        : colors.semantic.success.accent;
 
-    return AsodyaCard(
+    return Container(
       key: ValueKey<String>('legal_card_${type.apiValue}'),
-      accentEdge: AsodyaAccentEdge.left,
-      accentColor: accentColor,
-      maxWidth: AsodyaSpacing.formMaxWidth,
+      padding: const EdgeInsets.symmetric(vertical: AsodyaSpacing.lg),
+      decoration: showBottomDivider
+          ? BoxDecoration(
+              border: Border(bottom: BorderSide(color: colors.border)),
+            )
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -241,7 +221,9 @@ class _LegalDocumentCard extends StatelessWidget {
               AsodyaIcon(
                 AsodyaIcons.document,
                 size: 18,
-                color: accentColor,
+                color: requiresAcceptance
+                    ? colors.semantic.warning.accent
+                    : colors.inkMuted,
               ),
               const SizedBox(width: AsodyaSpacing.sm),
               Expanded(
@@ -267,8 +249,6 @@ class _LegalDocumentCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AsodyaSpacing.md),
-          Divider(height: 1, color: colors.border),
           const SizedBox(height: AsodyaSpacing.md),
           _buildInfoRow(
             context,
