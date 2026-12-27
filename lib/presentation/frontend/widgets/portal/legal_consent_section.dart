@@ -1,6 +1,7 @@
 import 'package:asodya_ui/asodya_ui.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/i18n/profile_strings.dart';
 import '../../../../core/settings.dart';
 import '../../../../domain/models/legal_consent_status.dart';
 import '../../components/profile_section_header.dart';
@@ -15,11 +16,13 @@ class ProfileLegalConsentSection extends StatelessWidget {
     required this.legalStatus,
     required this.handler,
     required this.isUpdating,
+    this.strings = ProfileStrings.en,
   });
 
   final LegalConsentStatus? legalStatus;
   final ProfilePortalHandler handler;
   final bool isUpdating;
+  final ProfileStrings strings;
 
   @override
   Widget build(BuildContext context) {
@@ -34,19 +37,19 @@ class ProfileLegalConsentSection extends StatelessWidget {
         SizedBox(
           width: double.infinity,
           child: ProfileSectionHeader(
-            title: ProfileSection.legal.title,
-            subtitle: ProfileSection.legal.subtitle,
+            title: strings.sectionTitle(ProfileSection.legal.id),
+            subtitle: strings.sectionSubtitle(ProfileSection.legal.id),
             badge: status == null
-                ? const AsodyaBadge(
-                    key: ValueKey<String>('legal_status_unavailable_badge'),
-                    label: 'Unavailable',
+                ? AsodyaBadge(
+                    key: const ValueKey<String>('legal_status_unavailable_badge'),
+                    label: strings.unavailableBadge,
                     tone: AsodyaBadgeTone.neutral,
                   )
                 : AsodyaBadge(
                     key: const ValueKey<String>('legal_status_summary_badge'),
                     label: status.allAccepted
-                        ? 'All current'
-                        : '$pendingCount pending',
+                        ? strings.allCurrentBadge
+                        : strings.pendingBadgeCount(pendingCount),
                     tone: status.allAccepted
                         ? AsodyaBadgeTone.success
                         : AsodyaBadgeTone.warning,
@@ -54,7 +57,7 @@ class ProfileLegalConsentSection extends StatelessWidget {
                   ),
             trailing: AsodyaButton(
               key: const ValueKey<String>('legal_refresh_button'),
-              label: 'Refresh',
+              label: strings.refresh,
               size: AsodyaButtonSize.small,
               variant: AsodyaButtonVariant.secondary,
               loading: isUpdating,
@@ -73,12 +76,11 @@ class ProfileLegalConsentSection extends StatelessWidget {
             key: const ValueKey<String>('legal_empty_state'),
             state: AsodyaVisualState.documents,
             size: AsodyaStateSize.compact,
-            title: 'Legal consent status unavailable',
-            body:
-                'Reload to check your Terms of Service and Privacy Policy acceptance records.',
+            title: strings.legalUnavailableTitle,
+            body: strings.legalUnavailableBody,
             primaryAction: AsodyaButton(
               key: const ValueKey<String>('legal_retry_button'),
-              label: 'Reload Status',
+              label: strings.reloadStatus,
               variant: AsodyaButtonVariant.primary,
               loading: isUpdating,
               onPressed: isUpdating ? null : handler.refreshLegalStatus,
@@ -86,8 +88,8 @@ class ProfileLegalConsentSection extends StatelessWidget {
           )
         else
           AsodyaCanvasSection(
-            title: 'Consent Records',
-            lead: 'Review document versions and record required acceptance.',
+            title: strings.consentRecordsTitle,
+            lead: strings.consentRecordsLead,
             showTopDivider: false,
             maxWidth: 640,
             child: Column(
@@ -99,6 +101,7 @@ class ProfileLegalConsentSection extends StatelessWidget {
                   record: status.termsOfService,
                   documentUri: settings.termsOfServiceUri,
                   handler: handler,
+                  strings: strings,
                   isUpdating: isUpdating,
                   showBottomDivider: true,
                 ),
@@ -107,6 +110,7 @@ class ProfileLegalConsentSection extends StatelessWidget {
                   record: status.privacyPolicy,
                   documentUri: settings.privacyPolicyUri,
                   handler: handler,
+                  strings: strings,
                   isUpdating: isUpdating,
                   showBottomDivider: false,
                 ),
@@ -127,9 +131,8 @@ class ProfileLegalConsentSection extends StatelessWidget {
 
     return AsodyaCanvasSection(
       key: const ValueKey<String>('legal_central_resources_card'),
-      title: 'Central Asodya Policies',
-      lead:
-          'Official legal documents and consent details are published centrally on asodya.com.',
+      title: strings.centralPoliciesTitle,
+      lead: strings.centralPoliciesLead,
       showTopDivider: true,
       maxWidth: 640,
       child: Wrap(
@@ -138,7 +141,7 @@ class ProfileLegalConsentSection extends StatelessWidget {
         children: <Widget>[
           AsodyaButton(
             key: const ValueKey<String>('legal_link_privacy'),
-            label: 'Privacy Policy',
+            label: strings.privacyPolicy,
             size: AsodyaButtonSize.small,
             variant: AsodyaButtonVariant.secondary,
             trailing: AsodyaIcon(
@@ -151,7 +154,7 @@ class ProfileLegalConsentSection extends StatelessWidget {
           ),
           AsodyaButton(
             key: const ValueKey<String>('legal_link_terms'),
-            label: 'Terms of Service',
+            label: strings.termsOfService,
             size: AsodyaButtonSize.small,
             variant: AsodyaButtonVariant.secondary,
             trailing: AsodyaIcon(
@@ -164,7 +167,7 @@ class ProfileLegalConsentSection extends StatelessWidget {
           ),
           AsodyaButton(
             key: const ValueKey<String>('legal_link_consent'),
-            label: 'Consent Overview',
+            label: strings.consentOverview,
             size: AsodyaButtonSize.small,
             variant: AsodyaButtonVariant.secondary,
             trailing: AsodyaIcon(
@@ -186,6 +189,7 @@ class _LegalDocumentRow extends StatelessWidget {
     required this.record,
     required this.documentUri,
     required this.handler,
+    required this.strings,
     required this.isUpdating,
     required this.showBottomDivider,
   });
@@ -194,6 +198,7 @@ class _LegalDocumentRow extends StatelessWidget {
   final LegalDocumentConsent? record;
   final Uri documentUri;
   final ProfilePortalHandler handler;
+  final ProfileStrings strings;
   final bool isUpdating;
   final bool showBottomDivider;
 
@@ -203,6 +208,7 @@ class _LegalDocumentRow extends StatelessWidget {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final LegalDocumentConsent? current = record;
     final bool requiresAcceptance = current == null || current.requiresAcceptance;
+    final String docLabel = strings.legalDocumentLabel(type.apiValue);
 
     return Container(
       key: ValueKey<String>('legal_card_${type.apiValue}'),
@@ -228,7 +234,7 @@ class _LegalDocumentRow extends StatelessWidget {
               const SizedBox(width: AsodyaSpacing.sm),
               Expanded(
                 child: Text(
-                  type.label,
+                  docLabel,
                   style: textTheme.titleMedium?.copyWith(
                     color: colors.inkPrimary,
                     fontWeight: FontWeight.w600,
@@ -239,9 +245,9 @@ class _LegalDocumentRow extends StatelessWidget {
                 key: ValueKey<String>('legal_badge_${type.apiValue}'),
                 label: requiresAcceptance
                     ? (current?.accepted == true
-                          ? 'Update required'
-                          : 'Pending')
-                    : 'Accepted',
+                          ? strings.updateRequiredBadge
+                          : strings.pendingBadge)
+                    : strings.acceptedBadge,
                 tone: requiresAcceptance
                     ? AsodyaBadgeTone.warning
                     : AsodyaBadgeTone.success,
@@ -253,26 +259,29 @@ class _LegalDocumentRow extends StatelessWidget {
           _buildInfoRow(
             context,
             colors,
-            label: 'Current version',
+            label: strings.currentVersionLabel,
             value: (current?.currentVersion.isNotEmpty ?? false)
                 ? current!.currentVersion
-                : 'Unknown',
+                : strings.unknownValue,
           ),
           const SizedBox(height: AsodyaSpacing.xs),
           _buildInfoRow(
             context,
             colors,
-            label: 'Accepted version',
+            label: strings.acceptedVersionLabel,
             value: (current?.version != null && current!.version!.isNotEmpty)
                 ? current.version!
-                : 'Not accepted',
+                : strings.notAcceptedValue,
           ),
           const SizedBox(height: AsodyaSpacing.xs),
           _buildInfoRow(
             context,
             colors,
-            label: 'Accepted at',
-            value: ProfilePortalHandler.formatDateTime(current?.acceptedAt),
+            label: strings.acceptedAtLabel,
+            value: ProfilePortalHandler.formatDateTime(
+              current?.acceptedAt,
+              fallback: strings.notRecorded,
+            ),
           ),
           const SizedBox(height: AsodyaSpacing.lg),
           Wrap(
@@ -282,7 +291,7 @@ class _LegalDocumentRow extends StatelessWidget {
               if (requiresAcceptance)
                 AsodyaButton(
                   key: ValueKey<String>('legal_accept_${type.apiValue}'),
-                  label: 'Accept ${type.label}',
+                  label: strings.acceptDocumentButton(docLabel),
                   size: AsodyaButtonSize.small,
                   variant: AsodyaButtonVariant.primary,
                   loading: isUpdating,
@@ -297,7 +306,7 @@ class _LegalDocumentRow extends StatelessWidget {
                 ),
               AsodyaButton(
                 key: ValueKey<String>('legal_read_${type.apiValue}'),
-                label: 'Read Document',
+                label: strings.readDocumentButton,
                 size: AsodyaButtonSize.small,
                 variant: AsodyaButtonVariant.secondary,
                 trailing: AsodyaIcon(

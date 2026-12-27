@@ -141,6 +141,26 @@ Future<Uint8List> _aesCbcEncryptWeb(
   return (encrypted as JSArrayBuffer).toDart.asUint8List();
 }
 
+void _writeStorageWeb(String key, String value) {
+  try {
+    web.window.localStorage.setItem(key, value);
+  } catch (_) {
+    // Storage access can throw in restricted browser contexts.
+  }
+}
+
+String? _readStorageWeb(String key) {
+  try {
+    final String? value = web.window.localStorage.getItem(key);
+    if (value == null || value.trim().isEmpty) {
+      return null;
+    }
+    return value.trim();
+  } catch (_) {
+    return null;
+  }
+}
+
 ProfileBrowserPlatform createRuntimeBrowserPlatform() {
   return ProfileBrowserPlatform(
     readCookie: _readCookieWeb,
@@ -152,5 +172,7 @@ ProfileBrowserPlatform createRuntimeBrowserPlatform() {
     aesCbcEncrypt: _aesCbcEncryptWeb,
     openExternalUri: _openExternalUriWeb,
     pickAvatarFile: _pickAvatarFileWeb,
+    readStorage: _readStorageWeb,
+    writeStorage: _writeStorageWeb,
   );
 }

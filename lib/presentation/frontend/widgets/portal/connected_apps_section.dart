@@ -1,6 +1,7 @@
 import 'package:asodya_ui/asodya_ui.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/i18n/profile_strings.dart';
 import '../../../../domain/models/user_profile.dart';
 import '../../components/profile_section_header.dart';
 import '../../handlers/profile_portal_handler.dart';
@@ -14,11 +15,13 @@ class ProfileConnectedAppsSection extends StatelessWidget {
     required this.connectedApps,
     required this.handler,
     required this.isLoading,
+    this.strings = ProfileStrings.en,
   });
 
   final List<ConnectedAppSummary> connectedApps;
   final ProfilePortalHandler handler;
   final bool isLoading;
+  final ProfileStrings strings;
 
   @override
   Widget build(BuildContext context) {
@@ -33,11 +36,11 @@ class ProfileConnectedAppsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         ProfileSectionHeader(
-          title: ProfileSection.apps.title,
-          subtitle: ProfileSection.apps.subtitle,
+          title: strings.sectionTitle(ProfileSection.apps.id),
+          subtitle: strings.sectionSubtitle(ProfileSection.apps.id),
           badge: AsodyaBadge(
             key: const ValueKey<String>('connected_apps_count_badge'),
-            label: '$activeCount active',
+            label: strings.activeBadgeCount(activeCount),
             tone: activeCount > 0
                 ? AsodyaBadgeTone.success
                 : AsodyaBadgeTone.neutral,
@@ -45,7 +48,7 @@ class ProfileConnectedAppsSection extends StatelessWidget {
           ),
           trailing: AsodyaButton(
             key: const ValueKey<String>('connected_apps_refresh_button'),
-            label: 'Refresh',
+            label: strings.refresh,
             size: AsodyaButtonSize.small,
             variant: AsodyaButtonVariant.secondary,
             loading: isLoading,
@@ -63,14 +66,13 @@ class ProfileConnectedAppsSection extends StatelessWidget {
             key: const ValueKey<String>('connected_apps_empty_state'),
             state: AsodyaVisualState.emptyProjects,
             size: AsodyaStateSize.compact,
-            title: 'No connected app activity yet',
-            body:
-                'Sign into any Asodya application below to see live session activity here.',
+            title: strings.noConnectedAppsTitle,
+            body: strings.noConnectedAppsBody,
           )
         else
           AsodyaCanvasSection(
-            title: 'Connected Applications',
-            lead: 'Active sessions and recent activity linked to your account.',
+            title: strings.connectedApplicationsTitle,
+            lead: strings.connectedApplicationsLead,
             showTopDivider: false,
             maxWidth: AsodyaSpacing.cardWideMaxWidth,
             child: Column(
@@ -81,6 +83,7 @@ class ProfileConnectedAppsSection extends StatelessWidget {
                   _ConnectedAppRow(
                     app: connectedApps[i],
                     handler: handler,
+                    strings: strings,
                     showBottomDivider: i < connectedApps.length - 1,
                   ),
               ],
@@ -89,9 +92,8 @@ class ProfileConnectedAppsSection extends StatelessWidget {
         if (quickLaunch.isNotEmpty) ...<Widget>[
           const SizedBox(height: AsodyaSpacing.xxl),
           AsodyaCanvasSection(
-            title: 'Quick Launch',
-            lead:
-                'Open other Asodya applications directly using your shared session.',
+            title: strings.quickLaunchTitle,
+            lead: strings.quickLaunchLead,
             showTopDivider: true,
             maxWidth: AsodyaSpacing.cardWideMaxWidth,
             child: Column(
@@ -102,6 +104,7 @@ class ProfileConnectedAppsSection extends StatelessWidget {
                   _QuickLaunchAppRow(
                     entry: quickLaunch[i],
                     handler: handler,
+                    strings: strings,
                     showBottomDivider: i < quickLaunch.length - 1,
                   ),
               ],
@@ -117,11 +120,13 @@ class _ConnectedAppRow extends StatelessWidget {
   const _ConnectedAppRow({
     required this.app,
     required this.handler,
+    required this.strings,
     required this.showBottomDivider,
   });
 
   final ConnectedAppSummary app;
   final ProfilePortalHandler handler;
+  final ProfileStrings strings;
   final bool showBottomDivider;
 
   @override
@@ -133,7 +138,10 @@ class _ConnectedAppRow extends StatelessWidget {
         ? app.name
         : (appId?.displayName ?? app.appId);
     final String hostText = launchUri?.host ?? (appId?.subdomain ?? app.appId);
-    final String lastSeen = ProfilePortalHandler.formatDateTime(app.lastSeenAt);
+    final String lastSeen = ProfilePortalHandler.formatDateTime(
+      app.lastSeenAt,
+      fallback: strings.notRecorded,
+    );
 
     return AsodyaHairlineRow(
       key: ValueKey<String>('connected_app_card_${app.appId}'),
@@ -159,11 +167,13 @@ class _ConnectedAppRow extends StatelessWidget {
               ),
             ),
       title: displayTitle,
-      subtitle: '$hostText \u00B7 ${app.sessionCount} sessions \u00B7 $lastSeen',
+      subtitle: strings.sessionsSubtitle(hostText, app.sessionCount, lastSeen),
       statusBadge: AsodyaBadge(
         label: app.hasActivity
-            ? 'Active'
-            : (app.isActive ? 'Available' : 'Inactive'),
+            ? strings.appStatusActive
+            : (app.isActive
+                  ? strings.appStatusAvailable
+                  : strings.appStatusInactive),
         tone: app.hasActivity
             ? AsodyaBadgeTone.success
             : (app.isActive
@@ -174,8 +184,8 @@ class _ConnectedAppRow extends StatelessWidget {
       trailing: launchUri != null
           ? AsodyaButton(
               key: ValueKey<String>('open_connected_app_${app.appId}'),
-              label: 'Open',
-              tooltip: 'Open $displayTitle',
+              label: strings.openAction,
+              tooltip: strings.openTooltip(displayTitle),
               size: AsodyaButtonSize.small,
               variant: AsodyaButtonVariant.secondary,
               trailing: AsodyaIcon(
@@ -194,16 +204,23 @@ class _QuickLaunchAppRow extends StatelessWidget {
   const _QuickLaunchAppRow({
     required this.entry,
     required this.handler,
+    required this.strings,
     required this.showBottomDivider,
   });
 
   final EcosystemAppEntry entry;
   final ProfilePortalHandler handler;
+  final ProfileStrings strings;
   final bool showBottomDivider;
 
   @override
   Widget build(BuildContext context) {
     final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
+    final String localizedDescription =
+        strings.quickLaunchDescription(entry.appId.slug);
+    final String description = localizedDescription.isNotEmpty
+        ? localizedDescription
+        : entry.description;
 
     return AsodyaHairlineRow(
       key: ValueKey<String>('quick_launch_card_${entry.appId.slug}'),
@@ -214,11 +231,11 @@ class _QuickLaunchAppRow extends StatelessWidget {
       showBottomDivider: showBottomDivider,
       leading: AsodyaLogo(entry.appId, size: 32),
       title: entry.name,
-      subtitle: '${entry.origin.host} \u00B7 ${entry.description}',
+      subtitle: '${entry.origin.host} \u00B7 $description',
       trailing: AsodyaButton(
         key: ValueKey<String>('quick_launch_open_${entry.appId.slug}'),
-        label: 'Launch',
-        tooltip: 'Launch ${entry.name}',
+        label: strings.launchAction,
+        tooltip: strings.launchTooltip(entry.name),
         size: AsodyaButtonSize.small,
         variant: AsodyaButtonVariant.secondary,
         trailing: AsodyaIcon(

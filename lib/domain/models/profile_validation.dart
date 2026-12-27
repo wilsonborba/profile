@@ -266,7 +266,7 @@ abstract final class ProfileValidation {
         const ProfileValidationError(
           field: 'country_code',
           code: 'invalid_profile_data',
-          message: 'Must contain 2 to 8 ASCII letters.',
+          message: 'Must contain 2 to 8 letters.',
         ),
       );
     }
@@ -288,8 +288,7 @@ abstract final class ProfileValidation {
         const ProfileValidationError(
           field: 'timezone',
           code: 'invalid_profile_data',
-          message:
-              'Must be a valid timezone identifier up to 64 ASCII characters.',
+          message: 'Enter a valid timezone up to 64 characters.',
         ),
       );
     }
@@ -311,8 +310,7 @@ abstract final class ProfileValidation {
         const ProfileValidationError(
           field: 'locale',
           code: 'invalid_profile_data',
-          message:
-              'Must be a valid locale tag between 2 and 16 ASCII characters.',
+          message: 'Enter a valid language code between 2 and 16 characters.',
         ),
       );
     }

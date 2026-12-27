@@ -1,6 +1,8 @@
 import 'package:asodya_ui/asodya_ui.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/i18n/profile_strings.dart';
+
 /// User decision from the Carbon unsaved changes guard (`O11`).
 enum UnsavedChangesDecision {
   save,
@@ -11,8 +13,9 @@ enum UnsavedChangesDecision {
 /// Shows the Carbon-pattern explicit Save / Discard / Stay modal dialog (`O11`)
 /// when leaving the Account form with unsaved edits.
 Future<UnsavedChangesDecision> showUnsavedChangesDialog(
-  BuildContext context,
-) async {
+  BuildContext context, {
+  ProfileStrings strings = ProfileStrings.en,
+}) async {
   final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
   final TextTheme textTheme = Theme.of(context).textTheme;
 
@@ -41,7 +44,7 @@ Future<UnsavedChangesDecision> showUnsavedChangesDialog(
                         const SizedBox(width: AsodyaSpacing.sm),
                         Expanded(
                           child: Text(
-                            'Unsaved changes',
+                            strings.unsavedDialogTitle,
                             style: textTheme.titleLarge?.copyWith(
                               color: colors.inkPrimary,
                             ),
@@ -51,7 +54,7 @@ Future<UnsavedChangesDecision> showUnsavedChangesDialog(
                     ),
                     const SizedBox(height: AsodyaSpacing.md),
                     Text(
-                      'You edited profile details that are not saved yet. Save your changes before leaving, or discard them.',
+                      strings.unsavedDialogBody,
                       style: textTheme.bodyMedium?.copyWith(
                         color: colors.inkMuted,
                       ),
@@ -64,7 +67,7 @@ Future<UnsavedChangesDecision> showUnsavedChangesDialog(
                       children: <Widget>[
                         AsodyaButton(
                           key: const ValueKey<String>('unsaved_stay_button'),
-                          label: 'Stay',
+                          label: strings.stayButton,
                           variant: AsodyaButtonVariant.ghost,
                           onPressed: () => Navigator.of(dialogContext).pop(
                             UnsavedChangesDecision.stay,
@@ -72,7 +75,7 @@ Future<UnsavedChangesDecision> showUnsavedChangesDialog(
                         ),
                         AsodyaButton(
                           key: const ValueKey<String>('unsaved_discard_button'),
-                          label: 'Discard',
+                          label: strings.discard,
                           variant: AsodyaButtonVariant.secondary,
                           onPressed: () => Navigator.of(dialogContext).pop(
                             UnsavedChangesDecision.discard,
@@ -80,7 +83,7 @@ Future<UnsavedChangesDecision> showUnsavedChangesDialog(
                         ),
                         AsodyaButton(
                           key: const ValueKey<String>('unsaved_save_button'),
-                          label: 'Save Changes',
+                          label: strings.saveChanges,
                           variant: AsodyaButtonVariant.primary,
                           onPressed: () => Navigator.of(dialogContext).pop(
                             UnsavedChangesDecision.save,
@@ -101,7 +104,10 @@ Future<UnsavedChangesDecision> showUnsavedChangesDialog(
 
 /// Shows a Fluent destructive confirmation dialog (`A10`) before removing the
 /// user's shared avatar across all Asodya applications.
-Future<bool> showConfirmRemoveAvatarDialog(BuildContext context) async {
+Future<bool> showConfirmRemoveAvatarDialog(
+  BuildContext context, {
+  ProfileStrings strings = ProfileStrings.en,
+}) async {
   final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
   final TextTheme textTheme = Theme.of(context).textTheme;
 
@@ -129,7 +135,7 @@ Future<bool> showConfirmRemoveAvatarDialog(BuildContext context) async {
                     const SizedBox(width: AsodyaSpacing.sm),
                     Expanded(
                       child: Text(
-                        'Remove shared avatar?',
+                        strings.removeAvatarDialogTitle,
                         style: textTheme.titleLarge?.copyWith(
                           color: colors.inkPrimary,
                         ),
@@ -139,7 +145,7 @@ Future<bool> showConfirmRemoveAvatarDialog(BuildContext context) async {
                 ),
                 const SizedBox(height: AsodyaSpacing.md),
                 Text(
-                  'This deletes your uploaded profile photo from all Asodya applications. Your initials will appear instead until you upload a new image.',
+                  strings.removeAvatarDialogBody,
                   style: textTheme.bodyMedium?.copyWith(
                     color: colors.inkMuted,
                   ),
@@ -152,13 +158,13 @@ Future<bool> showConfirmRemoveAvatarDialog(BuildContext context) async {
                   children: <Widget>[
                     AsodyaButton(
                       key: const ValueKey<String>('remove_avatar_cancel'),
-                      label: 'Cancel',
+                      label: strings.cancelButton,
                       variant: AsodyaButtonVariant.secondary,
                       onPressed: () => Navigator.of(dialogContext).pop(false),
                     ),
                     AsodyaButton(
                       key: const ValueKey<String>('remove_avatar_confirm'),
-                      label: 'Remove Avatar',
+                      label: strings.removeAvatar,
                       variant: AsodyaButtonVariant.danger,
                       onPressed: () => Navigator.of(dialogContext).pop(true),
                     ),
