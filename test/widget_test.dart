@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:asodya_ui/asodya_ui.dart';
@@ -285,15 +286,17 @@ void main() {
       expect(accepted?.accepted, isTrue);
       expect(controller.legalStatus?.allAccepted, isTrue);
 
-      // Sign out clears session, deletes CSRF cookie, and redirects to auth.
+      // Sign out clears session, deletes CSRF cookie, and redirects with encrypted app_context.
       await controller.signOut();
       expect(controller.session.isUnauthenticated, isTrue);
       expect(controller.profile, isNull);
       expect(cookies.containsKey('csrf'), isFalse);
-      expect(redirects.last.toString(), 'https://auth.asodya.com/login');
+      expect(redirects.last.origin, 'https://auth.asodya.com');
+      expect(redirects.last.path, '/login');
+      expect(redirects.last.queryParameters['app_context'], isNotEmpty);
     });
 
-    test('redirects unauthenticated users directly to auth.asodya.com (Auth-First)', () async {
+    test('never auto-redirects unauthenticated visitors and only redirects with encrypted app_context on explicit signIn', () async {
       final List<Uri> redirects = <Uri>[];
       final MockClient mockHttp = MockClient((http.Request request) async {
         if (request.url.path == '/version.json') {
@@ -322,13 +325,18 @@ void main() {
           historyReplacements: <String>[],
         ),
         settings: settings,
-        autoRedirectOnUnauthenticated: true,
       );
 
+      expect(controller.autoRedirectOnUnauthenticated, isFalse);
       await controller.bootstrap();
       expect(controller.session.isUnauthenticated, isTrue);
-      expect(redirects.length, 1);
-      expect(redirects.single.toString(), 'https://auth.asodya.com/login');
+      expect(redirects, isEmpty);
+
+      final Uri loginUri = await controller.signIn();
+      expect(redirects, <Uri>[loginUri]);
+      expect(loginUri.origin, 'https://auth.asodya.com');
+      expect(loginUri.path, '/login');
+      expect(loginUri.queryParameters['app_context'], isNotEmpty);
     });
   });
 
@@ -430,12 +438,14 @@ void main() {
       );
     });
 
-    testWidgets('renders Auth-First sign-in redirect fallback with zero landing page when signed out', (
+    testWidgets('renders calm AsodyaPortalAuthGate without auto-redirect and redirects with encrypted app_context on tap', (
       WidgetTester tester,
     ) async {
       tester.view.physicalSize = const Size(1280, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
+
+      expect(Directory('assets').existsSync(), isFalse);
 
       final List<Uri> redirects = <Uri>[];
       final MockClient mockHttp = MockClient((http.Request request) async {
@@ -462,24 +472,39 @@ void main() {
           historyReplacements: <String>[],
         ),
         settings: settings,
-        autoRedirectOnUnauthenticated: true,
       );
 
       await tester.pumpWidget(ProfileApp(controller: controller));
       await tester.pumpAndSettle();
 
-      expect(find.byType(AsodyaEmptyState), findsOneWidget);
-      expect(find.text('Sign in required'), findsOneWidget);
-      expect(find.text('Sign In'), findsOneWidget);
-      expect(redirects.single.toString(), 'https://auth.asodya.com/login');
+      expect(find.byType(AsodyaPortalAuthGate), findsOneWidget);
+      expect(find.text('Your Asodya Account'), findsOneWidget);
+      expect(find.byKey(AsodyaPortalAuthGate.signInButtonKey), findsOneWidget);
+      expect(find.byKey(AsodyaPortalAuthGate.visualSlotKey), findsOneWidget);
+      expect(find.byType(AsodyaThemeToggle), findsOneWidget);
+      expect(find.byKey(AsodyaCard.accentStripeKey), findsNothing);
+      expect(redirects, isEmpty);
 
       final AsodyaVersionLabel gateVersion = tester.widget<AsodyaVersionLabel>(
-        find.byKey(const Key('profile-footer-version')),
+        find.byKey(AsodyaFooter.versionLabelKey),
       );
       expect(
         gateVersion.formattedText,
         matches(RegExp(r'^v\d+\.\d+\.\d+ \u00B7 \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} ICT$')),
       );
+
+      // Tapping AsodyaThemeToggle previews Dark/Light mode on the gate without network errors.
+      await tester.tap(find.byType(AsodyaThemeToggle));
+      await tester.pumpAndSettle();
+      expect(find.byType(AsodyaPortalAuthGate), findsOneWidget);
+
+      // Only clicking Sign In initiates SSO with encrypted app_context.
+      await tester.tap(find.byKey(AsodyaPortalAuthGate.signInButtonKey));
+      await tester.pumpAndSettle();
+      expect(redirects, hasLength(1));
+      expect(redirects.single.origin, 'https://auth.asodya.com');
+      expect(redirects.single.path, '/login');
+      expect(redirects.single.queryParameters['app_context'], isNotEmpty);
     });
   });
 }
