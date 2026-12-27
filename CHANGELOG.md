@@ -1,3 +1,13 @@
+## [1.3.0] - 2026-12-27
+
+### Bug Fixes
+
+- *(auth)* Adopt `AsodyaPortalAuthGate` (`AS3.AUTH.GATE.01`), disable unauthenticated auto-redirect on initial load, and set `ProfileSettings.defaultAppContextKey` so `auth.asodya.com/login` always receives an encrypted `app_context` payload
+
+### Features
+
+- *(ui)* Adopt `asodya_ui` `v0.5.0` with separate `AsodyaThemeToggle` chrome on the auth gate and workspace shell plus theme-paired Light and Dark Class-1 `c1_02_focus_laptop` gate illustrations
+
 ## [1.2.0] - 2026-12-27
 
 ### Features
