@@ -185,15 +185,13 @@ class _ProfileBootstrapScreenState extends State<ProfileBootstrapScreen> {
             ),
             const SizedBox(height: AsodyaSpacing.lg),
             AsodyaCard(
-              accentEdge: AsodyaAccentEdge.left,
-              accentColor: colors.brandCyan,
               maxWidth: 440,
               child: Row(
                 children: <Widget>[
                   AsodyaIcon(
                     AsodyaIcons.lock,
                     size: 16,
-                    color: colors.brandCyan,
+                    color: colors.inkMuted,
                   ),
                   const SizedBox(width: AsodyaSpacing.sm),
                   Expanded(

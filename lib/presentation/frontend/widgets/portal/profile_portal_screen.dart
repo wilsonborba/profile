@@ -138,7 +138,6 @@ class _ProfilePortalScreenState extends State<ProfilePortalScreen> {
     UserProfile profile,
     LegalConsentStatus? legalStatus,
   ) {
-    final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
     final int activeApps = profile.connectedApps
         .where((ConnectedAppSummary app) => app.hasActivity)
         .length;
@@ -160,8 +159,6 @@ class _ProfilePortalScreenState extends State<ProfilePortalScreen> {
                 value: profile.accessLevel == 1 ? 'Admin' : 'Member',
                 hint: 'Tier ${profile.accessLevel}',
                 icon: showTileIcon ? AsodyaIcons.shield : null,
-                accentEdge: AsodyaAccentEdge.top,
-                accentColor: colors.brandPurple,
                 onTap: () => _navigateToSection(ProfileSection.account),
               ),
               AsodyaMetricTile(
