@@ -414,6 +414,20 @@ void main() {
         'https://api.asodya.com/user/avatar/v1/u-501',
       );
 
+      // Verify proportional Annotations desktop sidebar + sidebarStatusCard + metrics.
+      expect(
+        tester.getSize(find.byKey(AsodyaWorkspaceShell.sidebarKey)).width,
+        AsodyaWorkspaceShell.proportionalSidebarWidthFor(1440),
+      );
+      expect(
+        find.byKey(AsodyaWorkspaceShell.sidebarStatusCardKey),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('profile_dashboard_metrics')),
+        findsOneWidget,
+      );
+
       // Verify Support shortcut opens https://supports.asodya.com?app=profile.
       await tester.tap(find.byKey(AsodyaWorkspaceShell.supportShortcutKey));
       await tester.pumpAndSettle();
@@ -574,12 +588,18 @@ void main() {
         'Tokyo',
       );
       await tester.tap(find.byKey(const ValueKey<String>('theme_mode_light')));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('field_minimal_3d_mode')),
+      );
       await tester.tap(
         find.byKey(const ValueKey<String>('field_minimal_3d_mode')),
       );
       await tester.pumpAndSettle();
 
       // Save via dirty bar Save Changes button.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('account_dirty_save_button')),
+      );
       await tester.tap(
         find.byKey(const ValueKey<String>('account_dirty_save_button')),
       );
@@ -1039,5 +1059,226 @@ void main() {
         }
       }
     });
+
+    test('web/index.html declares responsive mobile viewport meta tag with viewport-fit=cover', () {
+      final String html = File('web/index.html').readAsStringSync();
+      expect(
+        html,
+        contains(
+          '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">',
+        ),
+      );
+    });
+  });
+
+  group('Versioned avatar_url persistence and Annotations dashboard responsiveness', () {
+    testWidgets(
+      'preserves backend ?v=<avatar_reference> across bootstrap and updates immediately on upload',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        String? serverAvatarRef = '77e7478b0afc47688c86fd9a09f89c37';
+        String? serverAvatarUrl =
+            '/user/avatar/v1/u-501?v=77e7478b0afc47688c86fd9a09f89c37';
+
+        final MockClient mockHttp = MockClient((http.Request request) async {
+          if (request.url.path == '/version.json') {
+            return http.Response('', 404);
+          }
+          if (request.method == 'GET' &&
+              request.url.path == '/user/profile/v1/') {
+            final Map<String, dynamic> data = _baseProfileJson(
+              avatarUrl: serverAvatarUrl,
+            );
+            data['avatar_reference'] = serverAvatarRef;
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'message': <String, dynamic>{
+                  'code': 'profile_retrieved',
+                  'text': 'ok',
+                },
+                'data': data,
+              }),
+              200,
+            );
+          }
+          if (request.method == 'POST' &&
+              request.url.path == '/user/avatar/v1/') {
+            serverAvatarRef = '99aa11bb22cc33dd44ee55ff66778899';
+            serverAvatarUrl =
+                '/user/avatar/v1/u-501?v=99aa11bb22cc33dd44ee55ff66778899';
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'message': <String, dynamic>{
+                  'code': 'avatar_uploaded',
+                  'text': 'ok',
+                },
+                'data': <String, dynamic>{
+                  'user_uuid_id': 'u-501',
+                  'avatar_reference': serverAvatarRef,
+                  'avatar_url': serverAvatarUrl,
+                  'content_type': 'image/png',
+                  'size_bytes': request.bodyBytes.length,
+                  'updated_at': '2026-12-27T02:00:00Z',
+                },
+              }),
+              201,
+            );
+          }
+          if (request.method == 'GET' &&
+              request.url.path == '/apps/domain/v1/legal/status') {
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'message': 'ok',
+                'data': <String, dynamic>{
+                  'terms_of_service': <String, dynamic>{
+                    'accepted': true,
+                    'version': '2026-09-14',
+                    'accepted_at': '2026-10-01T00:00:00Z',
+                    'current_version': '2026-09-14',
+                  },
+                  'privacy_policy': <String, dynamic>{
+                    'accepted': true,
+                    'version': '2026-09-14',
+                    'accepted_at': '2026-10-01T00:00:00Z',
+                    'current_version': '2026-09-14',
+                  },
+                },
+              }),
+              200,
+            );
+          }
+          return http.Response('Unexpected', 500);
+        });
+
+        final ProfileController controller = ProfileController.create(
+          httpClient: mockHttp,
+          platform: ProfileBrowserPlatform(
+            readCookie: (_) => 'csrf-1',
+            deleteCookie: (_) {},
+            currentOrigin: () => 'https://profile.asodya.com',
+            currentUri: () => Uri.parse('https://profile.asodya.com/'),
+            redirectTo: (Uri _, {bool replace = true}) async {},
+            replaceHistoryPath: (_) {},
+            aesCbcEncrypt: (Uint8List _, Uint8List _, Uint8List data) async =>
+                data,
+            pickAvatarFile: () async => PickedBrowserFile(
+              bytes: _validPngBytes(),
+              fileName: 'new.png',
+              contentType: 'image/png',
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(
+          ProfileApp(
+            controller: controller,
+            initialSection: ProfileSection.avatar,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          controller.currentAvatarUri.toString(),
+          'https://api.asodya.com/user/avatar/v1/u-501?v=77e7478b0afc47688c86fd9a09f89c37',
+        );
+        expect(
+          tester
+              .widget<AsodyaUserAvatar>(find.byType(AsodyaUserAvatar).first)
+              .resolvedAvatarUri
+              .toString(),
+          'https://api.asodya.com/user/avatar/v1/u-501?v=77e7478b0afc47688c86fd9a09f89c37',
+        );
+
+        await tester.tap(
+          find.byKey(const ValueKey<String>('avatar_upload_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          controller.currentAvatarUri.toString(),
+          'https://api.asodya.com/user/avatar/v1/u-501?v=99aa11bb22cc33dd44ee55ff66778899',
+        );
+        expect(
+          tester
+              .widget<AsodyaUserAvatar>(find.byType(AsodyaUserAvatar).first)
+              .resolvedAvatarUri
+              .toString(),
+          'https://api.asodya.com/user/avatar/v1/u-501?v=99aa11bb22cc33dd44ee55ff66778899',
+        );
+        expect(
+          tester
+              .widget<AsodyaUserAvatar>(
+                find.byKey(const ValueKey<String>('avatar_manager_live_1')),
+              )
+              .resolvedAvatarUri
+              .toString(),
+          'https://api.asodya.com/user/avatar/v1/u-501?v=99aa11bb22cc33dd44ee55ff66778899',
+        );
+      },
+    );
+
+    for (final String theme in <String>['light', 'dark']) {
+      for (final double width in <double>[320, 390, 768, 1280, 1440]) {
+        testWidgets(
+          'Annotations dashboard renders without overflow at ${width.toInt()}px in $theme mode',
+          (WidgetTester tester) async {
+            tester.view.physicalSize = Size(width, 900);
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.reset);
+
+            final _PortalTestHarness harness = _PortalTestHarness();
+            harness.profileState['theme_mode'] = theme;
+            final ProfileController controller = harness.createController();
+
+            await tester.pumpWidget(ProfileApp(controller: controller));
+            await tester.pumpAndSettle();
+
+            expect(tester.takeException(), isNull);
+            expect(
+              find.byKey(const ValueKey<String>('profile_dashboard_metrics')),
+              findsOneWidget,
+            );
+
+            if (width >= 1024) {
+              expect(
+                tester.getSize(find.byKey(AsodyaWorkspaceShell.sidebarKey)).width,
+                AsodyaWorkspaceShell.proportionalSidebarWidthFor(width),
+              );
+              expect(
+                find.byKey(AsodyaWorkspaceShell.sidebarStatusCardKey),
+                findsOneWidget,
+              );
+            } else {
+              expect(
+                tester.getSize(
+                  find.byKey(AsodyaWorkspaceShell.mobileDrawerButtonKey),
+                ),
+                const Size(44, 44),
+              );
+              await tester.tap(
+                find.byKey(AsodyaWorkspaceShell.mobileDrawerButtonKey),
+              );
+              await tester.pumpAndSettle();
+              expect(
+                find.byKey(AsodyaWorkspaceShell.mobileDrawerKey),
+                findsOneWidget,
+              );
+              expect(
+                find.byKey(AsodyaWorkspaceShell.drawerStatusCardKey),
+                findsOneWidget,
+              );
+              expect(tester.takeException(), isNull);
+              await tester.tap(
+                find.byKey(AsodyaWorkspaceShell.mobileDrawerCloseKey),
+              );
+              await tester.pumpAndSettle();
+            }
+          },
+        );
+      }
+    }
   });
 }

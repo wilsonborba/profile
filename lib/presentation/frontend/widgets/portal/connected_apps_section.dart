@@ -126,8 +126,8 @@ class _ConnectedAppCard extends StatelessWidget {
         : (appId?.displayName ?? app.appId);
     final String hostText = launchUri?.host ?? (appId?.subdomain ?? app.appId);
 
-    return SizedBox(
-      width: 348,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 348),
       child: AsodyaCard(
         key: ValueKey<String>('connected_app_card_${app.appId}'),
         accentEdge: AsodyaAccentEdge.top,
@@ -268,8 +268,8 @@ class _QuickLaunchAppCard extends StatelessWidget {
     final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
-    return SizedBox(
-      width: 348,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 348),
       child: AsodyaCard(
         key: ValueKey<String>('quick_launch_card_${entry.appId.slug}'),
         accentEdge: AsodyaAccentEdge.left,
