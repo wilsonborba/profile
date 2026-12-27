@@ -261,7 +261,7 @@ class GatewayHttpClient {
       throw const ApiException(
         statusCode: 0,
         code: 'network_error',
-        text: 'Unable to reach the Asodya API gateway.',
+        text: 'Unable to connect right now. Check your connection and try again.',
       );
     }
   }

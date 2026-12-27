@@ -21,12 +21,12 @@ class PickedBrowserFile {
   final String? contentType;
 }
 
-/// Platform abstraction for browser cookies, navigation, external links,
-/// file picking, origin, and Web Crypto.
+/// Platform abstraction for browser cookies, storage, navigation, external
+/// links, file picking, origin, and Web Crypto.
 ///
-/// The web runtime uses `package:web` (`document.cookie`, `window.location`,
-/// `window.open`, `window.history`, `window.crypto.subtle`, `HTMLInputElement`).
-/// Unit and widget tests inject fakes directly.
+/// The web runtime uses `package:web` (`document.cookie`, `window.localStorage`,
+/// `window.location`, `window.open`, `window.history`, `window.crypto.subtle`,
+/// `HTMLInputElement`). Unit and widget tests inject fakes directly.
 class ProfileBrowserPlatform {
   const ProfileBrowserPlatform({
     required this.readCookie,
@@ -38,6 +38,8 @@ class ProfileBrowserPlatform {
     required this.aesCbcEncrypt,
     this.openExternalUri = _defaultOpenExternalUri,
     this.pickAvatarFile = _defaultPickAvatarFile,
+    this.readStorage = _defaultReadStorage,
+    this.writeStorage = _defaultWriteStorage,
   });
 
   final String? Function(String name) readCookie;
@@ -49,6 +51,8 @@ class ProfileBrowserPlatform {
   final AesCbcEncryptFn aesCbcEncrypt;
   final void Function(Uri uri, {bool newTab}) openExternalUri;
   final Future<PickedBrowserFile?> Function() pickAvatarFile;
+  final String? Function(String key) readStorage;
+  final void Function(String key, String value) writeStorage;
 
   /// Creates the default runtime [ProfileBrowserPlatform] for the active target.
   factory ProfileBrowserPlatform.runtime() => impl.createRuntimeBrowserPlatform();
@@ -56,4 +60,8 @@ class ProfileBrowserPlatform {
   static void _defaultOpenExternalUri(Uri uri, {bool newTab = true}) {}
 
   static Future<PickedBrowserFile?> _defaultPickAvatarFile() async => null;
+
+  static String? _defaultReadStorage(String key) => null;
+
+  static void _defaultWriteStorage(String key, String value) {}
 }

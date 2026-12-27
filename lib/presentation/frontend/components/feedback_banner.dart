@@ -1,6 +1,7 @@
 import 'package:asodya_ui/asodya_ui.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/i18n/profile_strings.dart';
 import '../../../core/utils/api_envelope.dart';
 import '../../../domain/models/profile_validation.dart';
 
@@ -13,6 +14,7 @@ class ProfileFeedbackBanner extends StatelessWidget {
     required this.tone,
     required this.code,
     required this.text,
+    this.strings = ProfileStrings.en,
     this.validationErrors = const <ProfileValidationError>[],
     this.onDismiss,
     this.maxWidth = AsodyaSpacing.contentMaxWidth,
@@ -22,6 +24,7 @@ class ProfileFeedbackBanner extends StatelessWidget {
   factory ProfileFeedbackBanner.error({
     Key? key,
     required ApiException error,
+    ProfileStrings strings = ProfileStrings.en,
     VoidCallback? onDismiss,
   }) {
     return ProfileFeedbackBanner(
@@ -29,6 +32,7 @@ class ProfileFeedbackBanner extends StatelessWidget {
       tone: AsodyaBadgeTone.danger,
       code: error.code,
       text: error.text,
+      strings: strings,
       onDismiss: onDismiss,
     );
   }
@@ -37,6 +41,7 @@ class ProfileFeedbackBanner extends StatelessWidget {
   factory ProfileFeedbackBanner.validation({
     Key? key,
     required List<ProfileValidationError> errors,
+    ProfileStrings strings = ProfileStrings.en,
     VoidCallback? onDismiss,
   }) {
     final ProfileValidationError first = errors.first;
@@ -45,8 +50,9 @@ class ProfileFeedbackBanner extends StatelessWidget {
       tone: AsodyaBadgeTone.warning,
       code: first.code,
       text: errors.length == 1
-          ? first.message
-          : 'Fix ${errors.length} highlighted fields before saving.',
+          ? strings.localizeValidation(first.field, first.message)
+          : strings.fixHighlightedFields(errors.length),
+      strings: strings,
       validationErrors: errors,
       onDismiss: onDismiss,
     );
@@ -56,6 +62,7 @@ class ProfileFeedbackBanner extends StatelessWidget {
   factory ProfileFeedbackBanner.success({
     Key? key,
     required ApiMessage message,
+    ProfileStrings strings = ProfileStrings.en,
     VoidCallback? onDismiss,
   }) {
     return ProfileFeedbackBanner(
@@ -63,6 +70,7 @@ class ProfileFeedbackBanner extends StatelessWidget {
       tone: AsodyaBadgeTone.success,
       code: message.code,
       text: message.text,
+      strings: strings,
       onDismiss: onDismiss,
     );
   }
@@ -70,6 +78,7 @@ class ProfileFeedbackBanner extends StatelessWidget {
   final AsodyaBadgeTone tone;
   final String code;
   final String text;
+  final ProfileStrings strings;
   final List<ProfileValidationError> validationErrors;
   final VoidCallback? onDismiss;
   final double maxWidth;
@@ -92,8 +101,7 @@ class ProfileFeedbackBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AsodyaThemeExtension ext = AsodyaThemeExtension.of(context);
-    final AsodyaColorTokens colors = ext.colors;
-    final AsodyaSemanticColorSet semantic = colors.semantic.forTone(tone);
+    final AsodyaSemanticColorSet semantic = ext.colors.semantic.forTone(tone);
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return AsodyaCard(
@@ -147,7 +155,7 @@ class ProfileFeedbackBanner extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
-                        '${error.field}: ${error.message}',
+                        '${error.field}: ${strings.localizeValidation(error.field, error.message)}',
                         style: textTheme.bodySmall?.copyWith(
                           color: semantic.restInk,
                         ),
@@ -160,7 +168,7 @@ class ProfileFeedbackBanner extends StatelessWidget {
           if (onDismiss != null) ...<Widget>[
             const SizedBox(width: AsodyaSpacing.sm),
             IconButton(
-              tooltip: 'Dismiss message',
+              tooltip: strings.dismissMessage,
               visualDensity: VisualDensity.compact,
               onPressed: onDismiss,
               icon: AsodyaIcon(

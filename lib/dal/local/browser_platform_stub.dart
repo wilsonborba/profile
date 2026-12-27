@@ -18,5 +18,7 @@ ProfileBrowserPlatform createRuntimeBrowserPlatform() {
     },
     openExternalUri: (Uri uri, {bool newTab = true}) {},
     pickAvatarFile: () async => null,
+    readStorage: (_) => null,
+    writeStorage: (String key, String value) {},
   );
 }

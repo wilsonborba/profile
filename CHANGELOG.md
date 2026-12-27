@@ -1,3 +1,16 @@
+## [1.4.0] - 2026-12-27
+
+### Features
+
+- *(ui)* Upgrade `asodya_ui` to `v0.6.0` enforcing the `AS3.CHROME.MATRIX.01` responsive shell matrix across mobile (`< 600px`), tablet (`600..1023px`), and desktop (`>= 1024px`) viewports
+- *(i18n)* Add full English (`EN`), Portuguese (`PT`), and Thai (`TH`) localization (`ProfileStrings`) wired to `AsodyaLanguageSelector` with `localStorage` persistence on both the auth gate and workspace shell
+- *(assets)* Replace opaque `.jpg` auth gate illustrations with transparent RGBA `.webp` scenes (`c1_02_focus_laptop_light.webp` and `c1_02_focus_laptop_dark.webp`)
+
+### Bug Fixes
+
+- *(sso)* Capture `Uri.base` synchronously before `usePathUrlStrategy()` and replace `MaterialApp.home` with route builders so `/sync?auth_exchange_token=...` tokens are never dropped on frame 1
+- *(copy)* Remove technical jargon from validation and network error copy for clearer user-facing messages
+
 ## [1.3.0] - 2026-12-27
 
 ### Bug Fixes

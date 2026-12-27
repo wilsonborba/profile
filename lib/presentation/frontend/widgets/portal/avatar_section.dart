@@ -1,6 +1,7 @@
 import 'package:asodya_ui/asodya_ui.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/i18n/profile_strings.dart';
 import '../../../../domain/models/user_profile.dart';
 import '../../components/profile_section_header.dart';
 import '../../components/unsaved_changes_dialog.dart';
@@ -9,7 +10,7 @@ import '../../handlers/profile_portal_handler.dart';
 /// Shared Avatar Manager section previewing `/user/avatar/v1/{user_uuid_id}`,
 /// validating and uploading PNG/JPEG/WebP files up to 5 MiB (`POST /user/avatar/v1/`),
 /// and removing avatars (`DELETE /user/avatar/v1/`) with instant cache-busted
-/// refresh across both this preview and the top bar.
+/// refresh across both this preview and the portal shell.
 class ProfileAvatarSection extends StatefulWidget {
   const ProfileAvatarSection({
     super.key,
@@ -17,6 +18,7 @@ class ProfileAvatarSection extends StatefulWidget {
     required this.handler,
     required this.isUploading,
     required this.avatarVersion,
+    this.strings = ProfileStrings.en,
     this.avatarImageProviderOverride,
   });
 
@@ -24,6 +26,7 @@ class ProfileAvatarSection extends StatefulWidget {
   final ProfilePortalHandler handler;
   final bool isUploading;
   final int avatarVersion;
+  final ProfileStrings strings;
   final ImageProvider? avatarImageProviderOverride;
 
   @override
@@ -38,7 +41,10 @@ class _ProfileAvatarSectionState extends State<ProfileAvatarSection> {
   }
 
   Future<void> _handleRemove() async {
-    final bool confirmed = await showConfirmRemoveAvatarDialog(context);
+    final bool confirmed = await showConfirmRemoveAvatarDialog(
+      context,
+      strings: widget.strings,
+    );
     if (!confirmed || !mounted) {
       return;
     }
@@ -61,6 +67,7 @@ class _ProfileAvatarSectionState extends State<ProfileAvatarSection> {
   @override
   Widget build(BuildContext context) {
     final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
+    final ProfileStrings s = widget.strings;
     final UserProfile profile = widget.profile;
 
     return Column(
@@ -69,11 +76,13 @@ class _ProfileAvatarSectionState extends State<ProfileAvatarSection> {
         SizedBox(
           width: double.infinity,
           child: ProfileSectionHeader(
-            title: ProfileSection.avatar.title,
-            subtitle: ProfileSection.avatar.subtitle,
+            title: s.sectionTitle(ProfileSection.avatar.id),
+            subtitle: s.sectionSubtitle(ProfileSection.avatar.id),
             badge: AsodyaBadge(
               key: const ValueKey<String>('avatar_status_badge'),
-              label: profile.hasAvatar ? 'Avatar active' : 'Initials fallback',
+              label: profile.hasAvatar
+                  ? s.avatarActiveBadge
+                  : s.initials,
               tone: profile.hasAvatar
                   ? AsodyaBadgeTone.success
                   : AsodyaBadgeTone.neutral,
@@ -82,14 +91,18 @@ class _ProfileAvatarSectionState extends State<ProfileAvatarSection> {
           ),
         ),
         const SizedBox(height: AsodyaSpacing.xl),
-        _buildManagerSection(context, colors),
+        _buildManagerSection(context, colors, s),
         const SizedBox(height: AsodyaSpacing.xxl),
-        _buildPreviewAndRulesSection(context, colors),
+        _buildPreviewAndRulesSection(context, colors, s),
       ],
     );
   }
 
-  Widget _buildManagerSection(BuildContext context, AsodyaColorTokens colors) {
+  Widget _buildManagerSection(
+    BuildContext context,
+    AsodyaColorTokens colors,
+    ProfileStrings s,
+  ) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final UserProfile profile = widget.profile;
     final Uri? endpointUri = widget.handler.controller.baseAvatarEndpointUri;
@@ -99,10 +112,10 @@ class _ProfileAvatarSectionState extends State<ProfileAvatarSection> {
 
     return AsodyaCanvasSection(
       key: const ValueKey<String>('avatar_manager_card'),
-      title: 'Shared Avatar Photo',
+      title: s.avatarPhotoTitle,
       lead: profile.hasAvatar
-          ? 'Your uploaded image is active across all Asodya workspaces.'
-          : 'No photo uploaded yet. Apps display your initials until you add one.',
+          ? s.avatarPhotoActiveLead
+          : s.avatarPhotoEmptyLead,
       showTopDivider: false,
       maxWidth: 640,
       child: Column(
@@ -127,7 +140,7 @@ class _ProfileAvatarSectionState extends State<ProfileAvatarSection> {
                     if (profile.updatedAt != null) ...<Widget>[
                       const SizedBox(height: AsodyaSpacing.xs),
                       Text(
-                        'Updated: ${ProfilePortalHandler.formatDateTime(profile.updatedAt)}',
+                        '${s.updatedAtPrefix}: ${ProfilePortalHandler.formatDateTime(profile.updatedAt, fallback: s.notRecorded)}',
                         style: AsodyaTypography.monoStyle(
                           fontSize: 11,
                           color: colors.inkMuted,
@@ -170,7 +183,7 @@ class _ProfileAvatarSectionState extends State<ProfileAvatarSection> {
                 ),
                 IconButton(
                   key: const ValueKey<String>('avatar_copy_url_button'),
-                  tooltip: _copiedUrl ? 'Copied URL' : 'Copy avatar URL',
+                  tooltip: _copiedUrl ? s.copiedUrl : s.copyAvatarUrl,
                   visualDensity: VisualDensity.compact,
                   onPressed: () => _copyEndpoint(displayUrl),
                   icon: AsodyaIcon(
@@ -189,7 +202,7 @@ class _ProfileAvatarSectionState extends State<ProfileAvatarSection> {
             children: <Widget>[
               AsodyaButton(
                 key: const ValueKey<String>('avatar_upload_button'),
-                label: profile.hasAvatar ? 'Replace Avatar' : 'Upload Avatar',
+                label: profile.hasAvatar ? s.replaceAvatar : s.uploadAvatar,
                 variant: AsodyaButtonVariant.primary,
                 loading: widget.isUploading,
                 leading: AsodyaIcon(
@@ -201,7 +214,7 @@ class _ProfileAvatarSectionState extends State<ProfileAvatarSection> {
               ),
               AsodyaButton(
                 key: const ValueKey<String>('avatar_remove_button'),
-                label: 'Remove Avatar',
+                label: s.removeAvatar,
                 variant: AsodyaButtonVariant.danger,
                 leading: AsodyaIcon(
                   AsodyaIcons.delete,
@@ -222,11 +235,12 @@ class _ProfileAvatarSectionState extends State<ProfileAvatarSection> {
   Widget _buildPreviewAndRulesSection(
     BuildContext context,
     AsodyaColorTokens colors,
+    ProfileStrings s,
   ) {
     return AsodyaCanvasSection(
       key: const ValueKey<String>('avatar_rules_card'),
-      title: 'Size Preview and Guidelines',
-      lead: 'Verify how your shared avatar scales across bars, menus, and cards.',
+      title: s.avatarPreviewTitle,
+      lead: s.avatarPreviewLead,
       showTopDivider: true,
       maxWidth: 640,
       child: Column(
@@ -246,23 +260,11 @@ class _ProfileAvatarSectionState extends State<ProfileAvatarSection> {
           const SizedBox(height: AsodyaSpacing.lg),
           Divider(height: 1, color: colors.border),
           const SizedBox(height: AsodyaSpacing.md),
-          _buildRuleItem(
-            context,
-            colors,
-            'Allowed formats: PNG, JPEG, or WebP verified by file header bytes.',
-          ),
+          _buildRuleItem(context, colors, s.avatarRuleFormats),
           const SizedBox(height: AsodyaSpacing.sm),
-          _buildRuleItem(
-            context,
-            colors,
-            'Maximum file size: 5 MiB (5,242,880 bytes).',
-          ),
+          _buildRuleItem(context, colors, s.avatarRuleSize),
           const SizedBox(height: AsodyaSpacing.sm),
-          _buildRuleItem(
-            context,
-            colors,
-            'Instant sync: Changes update every Asodya app using /user/avatar/v1/.',
-          ),
+          _buildRuleItem(context, colors, s.avatarRuleSync),
         ],
       ),
     );

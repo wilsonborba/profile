@@ -2,6 +2,7 @@ import 'package:asodya_ui/asodya_ui.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/i18n/profile_strings.dart';
 import '../../../core/utils/version_loader.dart';
 import '../../../dal/local/browser_platform.dart';
 import '../../../domain/models/avatar_models.dart';
@@ -279,6 +280,12 @@ class ProfilePortalHandler {
     );
   }
 
+  /// Active localized copy for the current controller language.
+  ProfileStrings get strings => controller.strings;
+
+  /// Switches the active UI language (`en`, `pt`, or `th`).
+  void selectLanguage(String code) => controller.setLanguage(code);
+
   /// Saves modified profile fields via `PATCH /user/profile/v1/`.
   Future<bool> saveDraft(UserProfile baseline, ProfileFormDraft draft) {
     final UserProfilePatch patch = draft.diffAgainst(baseline);
@@ -412,17 +419,20 @@ class ProfilePortalHandler {
   }
 
   /// Formats a [DateTime] strictly in ICT (`YYYY-MM-DD HH:mm:ss ICT`).
-  static String formatDateTime(DateTime? dt) {
+  static String formatDateTime(DateTime? dt, {String fallback = 'Not recorded'}) {
     if (dt == null) {
-      return 'Not recorded';
+      return fallback;
     }
     return formatIctTimestamp(dt);
   }
 
   /// Parses an ISO timestamp string and formats it cleanly in ICT.
-  static String formatIsoTimestamp(String? raw) {
+  static String formatIsoTimestamp(
+    String? raw, {
+    String fallback = 'Not recorded',
+  }) {
     if (raw == null || raw.trim().isEmpty) {
-      return 'Not recorded';
+      return fallback;
     }
     final DateTime? parsed = DateTime.tryParse(raw.trim());
     if (parsed == null) {
