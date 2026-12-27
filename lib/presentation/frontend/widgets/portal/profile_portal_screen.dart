@@ -52,39 +52,146 @@ class _ProfilePortalScreenState extends State<ProfilePortalScreen> {
     _activeSection = widget.initialSection;
   }
 
-  List<AsodyaWorkspaceNavItem> _buildNavItems(LegalConsentStatus? legalStatus) {
+  List<AsodyaSidebarSection> _buildSidebarSections(
+    UserProfile profile,
+    LegalConsentStatus? legalStatus,
+  ) {
     final int pendingLegal = legalStatus?.pendingDocuments.length ?? 0;
-    return <AsodyaWorkspaceNavItem>[
-      AsodyaWorkspaceNavItem(
-        id: ProfileSection.account.id,
-        label: ProfileSection.account.label,
-        icon: AsodyaIcons.user,
-        route: ProfileSection.account.route,
-        tooltip: 'Account and Profile',
+    final int activeApps = profile.connectedApps
+        .where((ConnectedAppSummary app) => app.hasActivity)
+        .length;
+    return <AsodyaSidebarSection>[
+      AsodyaSidebarSection(
+        id: 'identity',
+        title: 'Identity',
+        items: <AsodyaWorkspaceNavItem>[
+          AsodyaWorkspaceNavItem(
+            id: ProfileSection.account.id,
+            label: ProfileSection.account.label,
+            icon: AsodyaIcons.user,
+            route: ProfileSection.account.route,
+            tooltip: 'Account and Profile',
+          ),
+          AsodyaWorkspaceNavItem(
+            id: ProfileSection.avatar.id,
+            label: ProfileSection.avatar.label,
+            icon: AsodyaIcons.userAvatar,
+            route: ProfileSection.avatar.route,
+            tooltip: 'Shared Avatar',
+          ),
+        ],
       ),
-      AsodyaWorkspaceNavItem(
-        id: ProfileSection.avatar.id,
-        label: ProfileSection.avatar.label,
-        icon: AsodyaIcons.userAvatar,
-        route: ProfileSection.avatar.route,
-        tooltip: 'Shared Avatar',
-      ),
-      AsodyaWorkspaceNavItem(
-        id: ProfileSection.apps.id,
-        label: ProfileSection.apps.label,
-        icon: AsodyaIcons.apps,
-        route: ProfileSection.apps.route,
-        tooltip: 'Connected Apps',
-      ),
-      AsodyaWorkspaceNavItem(
-        id: ProfileSection.legal.id,
-        label: ProfileSection.legal.label,
-        icon: AsodyaIcons.shield,
-        route: ProfileSection.legal.route,
-        badgeLabel: pendingLegal > 0 ? '$pendingLegal' : null,
-        tooltip: 'Legal and Privacy Consent',
+      AsodyaSidebarSection(
+        id: 'workspace',
+        title: 'Workspace',
+        items: <AsodyaWorkspaceNavItem>[
+          AsodyaWorkspaceNavItem(
+            id: ProfileSection.apps.id,
+            label: ProfileSection.apps.label,
+            icon: AsodyaIcons.apps,
+            route: ProfileSection.apps.route,
+            badgeLabel: activeApps > 0 ? '$activeApps' : null,
+            tooltip: 'Connected Apps',
+          ),
+          AsodyaWorkspaceNavItem(
+            id: ProfileSection.legal.id,
+            label: ProfileSection.legal.label,
+            icon: AsodyaIcons.shield,
+            route: ProfileSection.legal.route,
+            badgeLabel: pendingLegal > 0 ? '$pendingLegal' : null,
+            tooltip: 'Legal and Privacy Consent',
+          ),
+        ],
       ),
     ];
+  }
+
+  AsodyaSidebarStatusCard _buildSidebarStatusCard(
+    UserProfile profile,
+    LegalConsentStatus? legalStatus,
+  ) {
+    if (legalStatus == null) {
+      return AsodyaSidebarStatusCard(
+        title: 'Session active',
+        subtitle: profile.email,
+        tone: AsodyaSemanticTone.info,
+      );
+    }
+    final int pendingCount = legalStatus.pendingDocuments.length;
+    if (pendingCount > 0) {
+      return AsodyaSidebarStatusCard(
+        title: 'Action recommended',
+        subtitle: '$pendingCount consent record(s) pending',
+        tone: AsodyaSemanticTone.warning,
+        onTap: () => _navigateToSection(ProfileSection.legal),
+      );
+    }
+    return const AsodyaSidebarStatusCard(
+      title: 'Account synced',
+      subtitle: 'Legal records and preferences current',
+      tone: AsodyaSemanticTone.success,
+    );
+  }
+
+  Widget _buildMetricStrip(
+    BuildContext context,
+    UserProfile profile,
+    LegalConsentStatus? legalStatus,
+  ) {
+    final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
+    final int activeApps = profile.connectedApps
+        .where((ConnectedAppSummary app) => app.hasActivity)
+        .length;
+    final int pendingLegal = legalStatus?.pendingDocuments.length ?? 0;
+
+    return KeyedSubtree(
+      key: const ValueKey<String>('profile_dashboard_metrics'),
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double width = constraints.maxWidth.isFinite
+              ? constraints.maxWidth
+              : MediaQuery.sizeOf(context).width;
+          final bool showTileIcon = width >= 520;
+          return AsodyaMetricStrip(
+            compactBreakpoint: 880.0,
+            tiles: <AsodyaMetricTile>[
+              AsodyaMetricTile(
+                label: 'Account Level',
+                value: profile.accessLevel == 1 ? 'Admin' : 'Member',
+                hint: 'Tier ${profile.accessLevel}',
+                icon: showTileIcon ? AsodyaIcons.shield : null,
+                accentEdge: AsodyaAccentEdge.top,
+                accentColor: colors.brandPurple,
+                onTap: () => _navigateToSection(ProfileSection.account),
+              ),
+              AsodyaMetricTile(
+                label: 'Connected Apps',
+                value: '${profile.connectedApps.length}',
+                hint: '$activeApps active',
+                icon: showTileIcon ? AsodyaIcons.apps : null,
+                onTap: () => _navigateToSection(ProfileSection.apps),
+              ),
+              AsodyaMetricTile(
+                label: 'Legal Status',
+                value: legalStatus == null
+                    ? 'Syncing'
+                    : (legalStatus.allAccepted ? 'Current' : '$pendingLegal'),
+                hint: legalStatus?.allAccepted == true ? 'Verified' : 'Pending',
+                icon: showTileIcon ? AsodyaIcons.document : null,
+                onTap: () => _navigateToSection(ProfileSection.legal),
+              ),
+              AsodyaMetricTile(
+                label: 'Avatar Status',
+                value: profile.hasAvatar ? 'Active' : 'Initials',
+                hint: profile.hasAvatar ? 'Synced' : 'Upload photo',
+                icon: showTileIcon ? AsodyaIcons.userAvatar : null,
+                onTap: () => _navigateToSection(ProfileSection.avatar),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _navigateToSection(ProfileSection target) async {
@@ -136,17 +243,21 @@ class _ProfilePortalScreenState extends State<ProfilePortalScreen> {
           return const SizedBox.shrink();
         }
         final AsodyaUserProfile shellUser = _handler.buildShellUser(profile);
-        final List<AsodyaWorkspaceNavItem> navItems = _buildNavItems(
-          widget.controller.legalStatus,
-        );
+        final LegalConsentStatus? legalStatus = widget.controller.legalStatus;
+        final List<AsodyaSidebarSection> sidebarSections =
+            _buildSidebarSections(profile, legalStatus);
 
         return AsodyaWorkspaceShell(
           app: AsodyaAppId.profile,
-          items: navItems,
+          sidebarSections: sidebarSections,
           activeItemId: _activeSection.id,
+          proportionalSidebar: true,
+          useEndDrawer: true,
+          sidebarStatusCard: _buildSidebarStatusCard(profile, legalStatus),
           title: _activeSection.title,
           user: shellUser,
           accessLevel: profile.accessLevel,
+          avatarUrlOverride: shellUser.effectiveAvatarUrl,
           version: widget.controller.versionInfo.version,
           deployedAt: widget.controller.versionInfo.deployedAt,
           apiBaseUrl: widget.controller.settings.apiBaseUrl,
@@ -159,13 +270,17 @@ class _ProfilePortalScreenState extends State<ProfilePortalScreen> {
           onOpenUri: _handler.openExternalUri,
           onToggleTheme: () => _handleToggleTheme(context),
           onSignOut: _handler.signOut,
-          body: _buildScrollableBody(context, profile),
+          body: _buildScrollableBody(context, profile, legalStatus),
         );
       },
     );
   }
 
-  Widget _buildScrollableBody(BuildContext context, UserProfile profile) {
+  Widget _buildScrollableBody(
+    BuildContext context,
+    UserProfile profile,
+    LegalConsentStatus? legalStatus,
+  ) {
     final Widget? feedbackBanner = _buildFeedbackBanner();
 
     return LayoutBuilder(
@@ -201,6 +316,8 @@ class _ProfilePortalScreenState extends State<ProfilePortalScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
+                          _buildMetricStrip(context, profile, legalStatus),
+                          const SizedBox(height: AsodyaSpacing.xl),
                           if (feedbackBanner != null) ...<Widget>[
                             feedbackBanner,
                             const SizedBox(height: AsodyaSpacing.lg),
