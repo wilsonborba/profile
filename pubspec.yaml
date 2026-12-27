@@ -2,7 +2,7 @@ name: profile
 description: "Unified account settings, shared avatar, preferences, and legal consent web portal."
 publish_to: 'none'
 
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ^3.11.1
@@ -13,7 +13,7 @@ dependencies:
   asodya_ui:
     git:
       url: https://github.com/wilsonborba/asodya_ui.git
-      ref: v0.2.0
+      ref: v0.4.0
   crypto: ^3.0.6
   http: ^1.2.2
   http_parser: ^4.1.2

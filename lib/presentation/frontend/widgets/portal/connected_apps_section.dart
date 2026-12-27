@@ -23,7 +23,6 @@ class ProfileConnectedAppsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
-    final TextTheme textTheme = Theme.of(context).textTheme;
     final int activeCount = connectedApps
         .where((ConnectedAppSummary app) => app.hasActivity)
         .length;
@@ -69,36 +68,44 @@ class ProfileConnectedAppsSection extends StatelessWidget {
                 'Sign into any Asodya application below to see live session activity here.',
           )
         else
-          Wrap(
-            spacing: AsodyaSpacing.lg,
-            runSpacing: AsodyaSpacing.lg,
-            children: <Widget>[
-              for (final ConnectedAppSummary app in connectedApps)
-                _ConnectedAppCard(app: app, handler: handler),
-            ],
+          AsodyaCanvasSection(
+            title: 'Connected Applications',
+            lead: 'Active sessions and recent activity linked to your account.',
+            showTopDivider: false,
+            maxWidth: AsodyaSpacing.cardWideMaxWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                for (int i = 0; i < connectedApps.length; i++)
+                  _ConnectedAppRow(
+                    app: connectedApps[i],
+                    handler: handler,
+                    showBottomDivider: i < connectedApps.length - 1,
+                  ),
+              ],
+            ),
           ),
         if (quickLaunch.isNotEmpty) ...<Widget>[
           const SizedBox(height: AsodyaSpacing.xxl),
-          Text(
-            'Quick Launch',
-            style: textTheme.titleMedium?.copyWith(
-              color: colors.inkPrimary,
-              fontWeight: FontWeight.w600,
+          AsodyaCanvasSection(
+            title: 'Quick Launch',
+            lead:
+                'Open other Asodya applications directly using your shared session.',
+            showTopDivider: true,
+            maxWidth: AsodyaSpacing.cardWideMaxWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                for (int i = 0; i < quickLaunch.length; i++)
+                  _QuickLaunchAppRow(
+                    entry: quickLaunch[i],
+                    handler: handler,
+                    showBottomDivider: i < quickLaunch.length - 1,
+                  ),
+              ],
             ),
-          ),
-          const SizedBox(height: AsodyaSpacing.xs),
-          Text(
-            'Open other Asodya applications directly using your shared session.',
-            style: textTheme.bodySmall?.copyWith(color: colors.inkMuted),
-          ),
-          const SizedBox(height: AsodyaSpacing.lg),
-          Wrap(
-            spacing: AsodyaSpacing.lg,
-            runSpacing: AsodyaSpacing.lg,
-            children: <Widget>[
-              for (final EcosystemAppEntry entry in quickLaunch)
-                _QuickLaunchAppCard(entry: entry, handler: handler),
-            ],
           ),
         ],
       ],
@@ -106,215 +113,69 @@ class ProfileConnectedAppsSection extends StatelessWidget {
   }
 }
 
-class _ConnectedAppCard extends StatelessWidget {
-  const _ConnectedAppCard({
+class _ConnectedAppRow extends StatelessWidget {
+  const _ConnectedAppRow({
     required this.app,
     required this.handler,
+    required this.showBottomDivider,
   });
 
   final ConnectedAppSummary app;
   final ProfilePortalHandler handler;
+  final bool showBottomDivider;
 
   @override
   Widget build(BuildContext context) {
     final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
-    final TextTheme textTheme = Theme.of(context).textTheme;
     final AsodyaAppId? appId = ProfilePortalHandler.resolveAppId(app.appId);
     final Uri? launchUri = ProfilePortalHandler.resolveConnectedAppUri(app);
     final String displayTitle = app.name.isNotEmpty
         ? app.name
         : (appId?.displayName ?? app.appId);
     final String hostText = launchUri?.host ?? (appId?.subdomain ?? app.appId);
+    final String lastSeen = ProfilePortalHandler.formatDateTime(app.lastSeenAt);
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 348),
-      child: AsodyaCard(
-        key: ValueKey<String>('connected_app_card_${app.appId}'),
-        accentEdge: AsodyaAccentEdge.top,
-        accentColor: app.hasActivity ? colors.brandPurple : colors.brandCyan,
-        maxWidth: 360,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                if (appId != null)
-                  AsodyaLogo(appId, size: 34)
-                else
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: colors.surfaceL2,
-                      borderRadius: AsodyaRadius.controlBorder,
-                    ),
-                    alignment: Alignment.center,
-                    child: AsodyaIcon(
-                      AsodyaIcons.apps,
-                      size: 18,
-                      color: colors.brandPurple,
-                    ),
-                  ),
-                const SizedBox(width: AsodyaSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      AsodyaTruncatedText(
-                        displayTitle,
-                        style: textTheme.titleMedium?.copyWith(
-                          color: colors.inkPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      AsodyaTruncatedText(
-                        hostText,
-                        style: AsodyaTypography.monoStyle(
-                          fontSize: 11,
-                          color: colors.inkMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AsodyaSpacing.xs),
-                AsodyaBadge(
-                  label: app.hasActivity
-                      ? 'Active'
-                      : (app.isActive ? 'Available' : 'Inactive'),
-                  tone: app.hasActivity
-                      ? AsodyaBadgeTone.success
-                      : (app.isActive
-                            ? AsodyaBadgeTone.info
-                            : AsodyaBadgeTone.neutral),
-                  showDot: app.hasActivity,
-                ),
-              ],
-            ),
-            const SizedBox(height: AsodyaSpacing.md),
-            Divider(height: 1, color: colors.border),
-            const SizedBox(height: AsodyaSpacing.md),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                Text(
-                  'Sessions',
-                  style: textTheme.bodySmall?.copyWith(color: colors.inkMuted),
-                ),
-                Text(
-                  '${app.sessionCount}',
-                  style: AsodyaTypography.monoStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: colors.inkPrimary,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AsodyaSpacing.xs),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                Text(
-                  'Last activity',
-                  style: textTheme.bodySmall?.copyWith(color: colors.inkMuted),
-                ),
-                const SizedBox(width: AsodyaSpacing.sm),
-                Flexible(
-                  child: AsodyaTruncatedText(
-                    ProfilePortalHandler.formatDateTime(app.lastSeenAt),
-                    style: AsodyaTypography.monoStyle(
-                      fontSize: 11,
-                      color: colors.inkPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (launchUri != null) ...<Widget>[
-              const SizedBox(height: AsodyaSpacing.lg),
-              AsodyaButton(
-                key: ValueKey<String>('open_connected_app_${app.appId}'),
-                label: 'Open $displayTitle',
-                size: AsodyaButtonSize.small,
-                variant: AsodyaButtonVariant.secondary,
-                trailing: AsodyaIcon(
-                  AsodyaIcons.externalLink,
-                  size: 13,
-                  color: colors.inkPrimary,
-                ),
-                onPressed: () => handler.openExternalUri(launchUri),
-              ),
-            ],
-          ],
-        ),
+    return AsodyaHairlineRow(
+      key: ValueKey<String>('connected_app_card_${app.appId}'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AsodyaSpacing.sm,
+        vertical: AsodyaSpacing.md,
       ),
-    );
-  }
-}
-
-class _QuickLaunchAppCard extends StatelessWidget {
-  const _QuickLaunchAppCard({
-    required this.entry,
-    required this.handler,
-  });
-
-  final EcosystemAppEntry entry;
-  final ProfilePortalHandler handler;
-
-  @override
-  Widget build(BuildContext context) {
-    final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 348),
-      child: AsodyaCard(
-        key: ValueKey<String>('quick_launch_card_${entry.appId.slug}'),
-        accentEdge: AsodyaAccentEdge.left,
-        accentColor: colors.brandCyan,
-        maxWidth: 360,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                AsodyaLogo(entry.appId, size: 32),
-                const SizedBox(width: AsodyaSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        entry.name,
-                        style: textTheme.titleSmall?.copyWith(
-                          color: colors.inkPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        entry.origin.host,
-                        style: AsodyaTypography.monoStyle(
-                          fontSize: 11,
-                          color: colors.inkMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+      showBottomDivider: showBottomDivider,
+      leading: appId != null
+          ? AsodyaLogo(appId, size: 32)
+          : Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: colors.surfaceL2,
+                borderRadius: AsodyaRadius.controlBorder,
+              ),
+              alignment: Alignment.center,
+              child: AsodyaIcon(
+                AsodyaIcons.apps,
+                size: 16,
+                color: colors.brandPurple,
+              ),
             ),
-            const SizedBox(height: AsodyaSpacing.sm),
-            Text(
-              entry.description,
-              style: textTheme.bodySmall?.copyWith(color: colors.inkMuted),
-            ),
-            const SizedBox(height: AsodyaSpacing.md),
-            AsodyaButton(
-              key: ValueKey<String>('quick_launch_open_${entry.appId.slug}'),
-              label: 'Launch ${entry.name}',
+      title: displayTitle,
+      subtitle: '$hostText \u00B7 ${app.sessionCount} sessions \u00B7 $lastSeen',
+      statusBadge: AsodyaBadge(
+        label: app.hasActivity
+            ? 'Active'
+            : (app.isActive ? 'Available' : 'Inactive'),
+        tone: app.hasActivity
+            ? AsodyaBadgeTone.success
+            : (app.isActive
+                  ? AsodyaBadgeTone.info
+                  : AsodyaBadgeTone.neutral),
+        showDot: app.hasActivity,
+      ),
+      trailing: launchUri != null
+          ? AsodyaButton(
+              key: ValueKey<String>('open_connected_app_${app.appId}'),
+              label: 'Open',
+              tooltip: 'Open $displayTitle',
               size: AsodyaButtonSize.small,
               variant: AsodyaButtonVariant.secondary,
               trailing: AsodyaIcon(
@@ -322,10 +183,50 @@ class _QuickLaunchAppCard extends StatelessWidget {
                 size: 13,
                 color: colors.inkPrimary,
               ),
-              onPressed: () => handler.openExternalUri(entry.origin),
-            ),
-          ],
+              onPressed: () => handler.openExternalUri(launchUri),
+            )
+          : null,
+    );
+  }
+}
+
+class _QuickLaunchAppRow extends StatelessWidget {
+  const _QuickLaunchAppRow({
+    required this.entry,
+    required this.handler,
+    required this.showBottomDivider,
+  });
+
+  final EcosystemAppEntry entry;
+  final ProfilePortalHandler handler;
+  final bool showBottomDivider;
+
+  @override
+  Widget build(BuildContext context) {
+    final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
+
+    return AsodyaHairlineRow(
+      key: ValueKey<String>('quick_launch_card_${entry.appId.slug}'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AsodyaSpacing.sm,
+        vertical: AsodyaSpacing.md,
+      ),
+      showBottomDivider: showBottomDivider,
+      leading: AsodyaLogo(entry.appId, size: 32),
+      title: entry.name,
+      subtitle: '${entry.origin.host} \u00B7 ${entry.description}',
+      trailing: AsodyaButton(
+        key: ValueKey<String>('quick_launch_open_${entry.appId.slug}'),
+        label: 'Launch',
+        tooltip: 'Launch ${entry.name}',
+        size: AsodyaButtonSize.small,
+        variant: AsodyaButtonVariant.secondary,
+        trailing: AsodyaIcon(
+          AsodyaIcons.externalLink,
+          size: 13,
+          color: colors.inkPrimary,
         ),
+        onPressed: () => handler.openExternalUri(entry.origin),
       ),
     );
   }

@@ -453,36 +453,29 @@ void main() {
         'v1.2.0 \u00B7 2026-12-27 05:30:00 ICT',
       );
 
-      // Verify AS3.RULE.01 bounded card widths on wide desktop.
-      final Size personalCardSize = tester.getSize(
+      // Verify AS3.LAWS.v1 Archetype C open-canvas sections bounded <= 640px with zero decorative card stripes.
+      final Size personalSectionSize = tester.getSize(
         find.byKey(const ValueKey<String>('account_personal_card')),
       );
-      expect(personalCardSize.width, lessThanOrEqualTo(560.0));
-
-      // Verify AS3.RULE.02 sharp 0px corners on accented edges.
-      final AsodyaCard personalCard = tester.widget<AsodyaCard>(
+      expect(personalSectionSize.width, lessThanOrEqualTo(640.0));
+      expect(
         find.byKey(const ValueKey<String>('account_personal_card')),
+        findsOneWidget,
       );
-      expect(personalCard.accentEdge, AsodyaAccentEdge.left);
       expect(
-        AsodyaRadius.hasSharpCornersOnEdge(
-          AsodyaRadius.forAccentEdge(personalCard.accentEdge),
-          AsodyaAccentEdge.left,
+        tester.widget<AsodyaCanvasSection>(
+          find.byKey(const ValueKey<String>('account_personal_card')),
         ),
-        isTrue,
+        isA<AsodyaCanvasSection>(),
       );
-
-      final AsodyaCard identityCard = tester.widget<AsodyaCard>(
-        find.byKey(const ValueKey<String>('account_identity_card')),
-      );
-      expect(identityCard.accentEdge, AsodyaAccentEdge.top);
       expect(
-        AsodyaRadius.hasSharpCornersOnEdge(
-          AsodyaRadius.forAccentEdge(identityCard.accentEdge),
-          AsodyaAccentEdge.top,
+        tester.widget<AsodyaCanvasSection>(
+          find.byKey(const ValueKey<String>('account_identity_card')),
         ),
-        isTrue,
+        isA<AsodyaCanvasSection>(),
       );
+      expect(find.byKey(AsodyaCard.accentStripeKey), findsNothing);
+      expect(find.byKey(AsodyaMetricTile.accentStripeKey), findsNothing);
 
       // Verify top-bar theme toggle switches dark -> light and persists PATCH.
       await tester.tap(find.byTooltip('Switch to Light Mode'));
@@ -574,6 +567,16 @@ void main() {
       );
       expect(find.text('Must contain 2 to 8 ASCII letters.'), findsOneWidget);
 
+      // Single primary Save CTA even when dirty warning banner is visible.
+      final Iterable<AsodyaButton> primaryButtons = tester
+          .widgetList<AsodyaButton>(find.byType(AsodyaButton))
+          .where((AsodyaButton b) => b.variant == AsodyaButtonVariant.primary);
+      expect(primaryButtons.length, 1);
+      final AsodyaCard dirtyCard = tester.widget<AsodyaCard>(
+        find.byKey(const ValueKey<String>('account_dirty_bar')),
+      );
+      expect(dirtyCard.accentEdge, AsodyaAccentEdge.left);
+
       // Fix country code, edit first name, city, theme mode, and minimal 3D mode.
       await tester.enterText(
         find.byKey(const ValueKey<String>('field_country_code')),
@@ -586,6 +589,9 @@ void main() {
       await tester.enterText(
         find.byKey(const ValueKey<String>('field_city')),
         'Tokyo',
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('theme_mode_light')),
       );
       await tester.tap(find.byKey(const ValueKey<String>('theme_mode_light')));
       await tester.ensureVisible(
@@ -1276,6 +1282,34 @@ void main() {
               );
               await tester.pumpAndSettle();
             }
+          },
+        );
+      }
+    }
+    for (final ProfileSection section in ProfileSection.values) {
+      for (final Size viewport in const <Size>[
+        Size(390, 844),
+        Size(1440, 900),
+      ]) {
+        testWidgets(
+          'AS3.LAWS.v1 compliance: ${section.name} renders cleanly at ${viewport.width.toInt()}x${viewport.height.toInt()} with zero decorative stripes',
+          (WidgetTester tester) async {
+            tester.view.physicalSize = viewport;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.reset);
+
+            final _PortalTestHarness harness = _PortalTestHarness();
+            final ProfileController controller = harness.createController();
+
+            await tester.pumpWidget(
+              ProfileApp(controller: controller, initialSection: section),
+            );
+            await tester.pumpAndSettle();
+
+            expect(tester.takeException(), isNull);
+            expect(find.byKey(AsodyaCard.accentStripeKey), findsNothing);
+            expect(find.byKey(AsodyaMetricTile.accentStripeKey), findsNothing);
+            expect(find.byKey(AsodyaHairlineRow.accentStripeKey), findsNothing);
           },
         );
       }
