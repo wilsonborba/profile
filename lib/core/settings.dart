@@ -126,7 +126,7 @@ class ProfileSettings {
 
   static const String _envBuildName = String.fromEnvironment(
     'BUILD_NAME',
-    defaultValue: '1.0.0',
+    defaultValue: '1.1.0',
   );
 
   static const String _envBuildNumber = String.fromEnvironment(

@@ -274,6 +274,7 @@ class ProfilePortalHandler {
       displayName: profile.displayName,
       email: profile.email,
       accessLevel: profile.accessLevel,
+      avatarUrl: avatarOverride,
       avatarUrlOverride: avatarOverride,
     );
   }
@@ -308,7 +309,11 @@ class ProfilePortalHandler {
     final Uri? baseUri = controller.baseAvatarEndpointUri;
     final AvatarUploadResult? result = await controller.uploadAvatar(payload);
     if (result != null) {
-      await _evictAvatarUrls(<Uri?>[previousUri, baseUri]);
+      await _evictAvatarUrls(<Uri?>[
+        previousUri,
+        baseUri,
+        controller.currentAvatarUri,
+      ]);
     }
     return result;
   }
