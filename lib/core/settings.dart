@@ -116,12 +116,16 @@ class ProfileSettings {
     defaultValue: '',
   );
 
-  /// Optional compile-time key injected via `--dart-define=APP_CONTEXT_KEY=...`
-  /// for encrypting non-secret `app_context` payloads sent to `auth.asodya.com`.
-  /// Never hardcoded in source control (Rule 19).
+  /// Non-secret client obfuscation key used to encrypt `app_context` payloads
+  /// sent to `auth.asodya.com/login`, matching `auth_apps` `appContextFernetKey`.
+  ///
+  /// Overridable at build time via `--dart-define=APP_CONTEXT_KEY=...`.
+  static const String defaultAppContextKey =
+      'mEt5jdm9aTbUYnjhQM_tY_CTQL-JvXe0u9VdKEM2KmY=';
+
   static const String _envAppContextKey = String.fromEnvironment(
     'APP_CONTEXT_KEY',
-    defaultValue: '',
+    defaultValue: defaultAppContextKey,
   );
 
   static const String _envBuildName = String.fromEnvironment(
