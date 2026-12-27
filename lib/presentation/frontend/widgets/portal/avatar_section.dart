@@ -64,52 +64,32 @@ class _ProfileAvatarSectionState extends State<ProfileAvatarSection> {
     final UserProfile profile = widget.profile;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        ProfileSectionHeader(
-          title: ProfileSection.avatar.title,
-          subtitle: ProfileSection.avatar.subtitle,
-          badge: AsodyaBadge(
-            key: const ValueKey<String>('avatar_status_badge'),
-            label: profile.hasAvatar ? 'Avatar active' : 'Initials fallback',
-            tone: profile.hasAvatar
-                ? AsodyaBadgeTone.success
-                : AsodyaBadgeTone.neutral,
-            showDot: true,
+        SizedBox(
+          width: double.infinity,
+          child: ProfileSectionHeader(
+            title: ProfileSection.avatar.title,
+            subtitle: ProfileSection.avatar.subtitle,
+            badge: AsodyaBadge(
+              key: const ValueKey<String>('avatar_status_badge'),
+              label: profile.hasAvatar ? 'Avatar active' : 'Initials fallback',
+              tone: profile.hasAvatar
+                  ? AsodyaBadgeTone.success
+                  : AsodyaBadgeTone.neutral,
+              showDot: true,
+            ),
           ),
         ),
         const SizedBox(height: AsodyaSpacing.xl),
-        LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            final bool twoColumn = constraints.maxWidth >= 960;
-            final Widget managerCard = _buildManagerCard(context, colors);
-            final Widget rulesCard = _buildPreviewAndRulesCard(context, colors);
-
-            if (twoColumn) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(child: managerCard),
-                  const SizedBox(width: AsodyaSpacing.xl),
-                  Expanded(child: rulesCard),
-                ],
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                managerCard,
-                const SizedBox(height: AsodyaSpacing.xl),
-                rulesCard,
-              ],
-            );
-          },
-        ),
+        _buildManagerSection(context, colors),
+        const SizedBox(height: AsodyaSpacing.xxl),
+        _buildPreviewAndRulesSection(context, colors),
       ],
     );
   }
 
-  Widget _buildManagerCard(BuildContext context, AsodyaColorTokens colors) {
+  Widget _buildManagerSection(BuildContext context, AsodyaColorTokens colors) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final UserProfile profile = widget.profile;
     final Uri? endpointUri = widget.handler.controller.baseAvatarEndpointUri;
@@ -117,11 +97,14 @@ class _ProfileAvatarSectionState extends State<ProfileAvatarSection> {
         endpointUri?.toString() ??
         '${widget.handler.controller.settings.apiBaseUrl}/user/avatar/v1/${profile.userUuidId}';
 
-    return AsodyaCard(
+    return AsodyaCanvasSection(
       key: const ValueKey<String>('avatar_manager_card'),
-      accentEdge: AsodyaAccentEdge.top,
-      accentColor: colors.brandPurple,
-      maxWidth: AsodyaSpacing.formMaxWidth,
+      title: 'Shared Avatar Photo',
+      lead: profile.hasAvatar
+          ? 'Your uploaded image is active across all Asodya workspaces.'
+          : 'No photo uploaded yet. Apps display your initials until you add one.',
+      showTopDivider: false,
+      maxWidth: 640,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -139,15 +122,6 @@ class _ProfileAvatarSectionState extends State<ProfileAvatarSection> {
                       profile.displayName,
                       style: textTheme.titleLarge?.copyWith(
                         color: colors.inkPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: AsodyaSpacing.xs),
-                    Text(
-                      profile.hasAvatar
-                          ? 'Your uploaded image is active across all Asodya workspaces.'
-                          : 'No photo uploaded yet. Apps display your initials until you add one.',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colors.inkMuted,
                       ),
                     ),
                     if (profile.updatedAt != null) ...<Widget>[
@@ -245,31 +219,20 @@ class _ProfileAvatarSectionState extends State<ProfileAvatarSection> {
     );
   }
 
-  Widget _buildPreviewAndRulesCard(
+  Widget _buildPreviewAndRulesSection(
     BuildContext context,
     AsodyaColorTokens colors,
   ) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
-    return AsodyaCard(
+    return AsodyaCanvasSection(
       key: const ValueKey<String>('avatar_rules_card'),
-      accentEdge: AsodyaAccentEdge.left,
-      accentColor: colors.brandCyan,
-      maxWidth: AsodyaSpacing.formMaxWidth,
+      title: 'Size Preview and Guidelines',
+      lead: 'Verify how your shared avatar scales across bars, menus, and cards.',
+      showTopDivider: true,
+      maxWidth: 640,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text(
-            'Size Preview and Guidelines',
-            style: textTheme.titleMedium?.copyWith(color: colors.inkPrimary),
-          ),
-          const SizedBox(height: AsodyaSpacing.xs),
-          Text(
-            'Verify how your shared avatar scales across bars, menus, and cards.',
-            style: textTheme.bodySmall?.copyWith(color: colors.inkMuted),
-          ),
-          const SizedBox(height: AsodyaSpacing.lg),
           Wrap(
             spacing: AsodyaSpacing.xl,
             runSpacing: AsodyaSpacing.md,

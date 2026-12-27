@@ -6,8 +6,8 @@ import '../../components/profile_section_header.dart';
 import '../../handlers/profile_portal_handler.dart';
 
 /// Account & Profile section editing all 13 `PATCH /user/profile/v1/` fields
-/// with live client-side validation, unsaved-changes dirty state, and bounded
-/// 2-column desktop proportions (`AS3.RULE.01`, `AS3.RULE.02`).
+/// with live client-side validation, unsaved-changes dirty state, and open
+/// L0 canvas Archetype C layout (`AS3.LAWS.v1`, `AS3.RULE.01`, `AS3.RULE.02`).
 class ProfileAccountSection extends StatefulWidget {
   const ProfileAccountSection({
     super.key,
@@ -247,35 +247,38 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
     final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        ProfileSectionHeader(
-          title: ProfileSection.account.title,
-          subtitle: ProfileSection.account.subtitle,
-          badge: _isDirty
-              ? const AsodyaBadge(
-                  key: ValueKey<String>('account_unsaved_badge'),
-                  label: 'Unsaved changes',
-                  tone: AsodyaBadgeTone.warning,
-                  showDot: true,
-                )
-              : const AsodyaBadge(
-                  key: ValueKey<String>('account_synced_badge'),
-                  label: 'Synced',
-                  tone: AsodyaBadgeTone.success,
-                  showDot: true,
-                ),
-          trailing: AsodyaButton(
-            key: const ValueKey<String>('account_refresh_button'),
-            label: 'Refresh',
-            size: AsodyaButtonSize.small,
-            variant: AsodyaButtonVariant.secondary,
-            leading: AsodyaIcon(
-              AsodyaIcons.refresh,
-              size: 14,
-              color: colors.inkPrimary,
+        SizedBox(
+          width: double.infinity,
+          child: ProfileSectionHeader(
+            title: ProfileSection.account.title,
+            subtitle: ProfileSection.account.subtitle,
+            badge: _isDirty
+                ? const AsodyaBadge(
+                    key: ValueKey<String>('account_unsaved_badge'),
+                    label: 'Unsaved changes',
+                    tone: AsodyaBadgeTone.warning,
+                    showDot: true,
+                  )
+                : const AsodyaBadge(
+                    key: ValueKey<String>('account_synced_badge'),
+                    label: 'Synced',
+                    tone: AsodyaBadgeTone.success,
+                    showDot: true,
+                  ),
+            trailing: AsodyaButton(
+              key: const ValueKey<String>('account_refresh_button'),
+              label: 'Refresh',
+              size: AsodyaButtonSize.small,
+              variant: AsodyaButtonVariant.secondary,
+              leading: AsodyaIcon(
+                AsodyaIcons.refresh,
+                size: 14,
+                color: colors.inkPrimary,
+              ),
+              onPressed: widget.isSaving ? null : widget.handler.refreshAll,
             ),
-            onPressed: widget.isSaving ? null : widget.handler.refreshAll,
           ),
         ),
         if (_isDirty) ...<Widget>[
@@ -283,81 +286,46 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
           _buildUnsavedActionBar(context, colors),
         ],
         const SizedBox(height: AsodyaSpacing.xl),
-        LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            final bool twoColumn = constraints.maxWidth >= 960;
-            final Widget leftColumn = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                _buildPersonalDetailsCard(context, colors),
-                const SizedBox(height: AsodyaSpacing.xl),
-                _buildAddressRegionCard(context, colors),
-              ],
-            );
-            final Widget rightColumn = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                _buildIdentitySummaryCard(context, colors),
-                const SizedBox(height: AsodyaSpacing.xl),
-                _buildPreferencesCard(context, colors),
-              ],
-            );
-
-            if (twoColumn) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(child: leftColumn),
-                  const SizedBox(width: AsodyaSpacing.xl),
-                  Expanded(child: rightColumn),
-                ],
-              );
-            }
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                _buildIdentitySummaryCard(context, colors),
-                const SizedBox(height: AsodyaSpacing.xl),
-                _buildPersonalDetailsCard(context, colors),
-                const SizedBox(height: AsodyaSpacing.xl),
-                _buildAddressRegionCard(context, colors),
-                const SizedBox(height: AsodyaSpacing.xl),
-                _buildPreferencesCard(context, colors),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: AsodyaSpacing.xl),
-        Wrap(
-          spacing: AsodyaSpacing.md,
-          runSpacing: AsodyaSpacing.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: <Widget>[
-            AsodyaButton(
-              key: const ValueKey<String>('account_save_button'),
-              label: 'Save Changes',
-              variant: AsodyaButtonVariant.primary,
-              loading: widget.isSaving,
-              leading: AsodyaIcon(
-                AsodyaIcons.save,
-                size: 16,
-                color: colors.onBrandPurple,
+        _buildIdentitySummarySection(context, colors),
+        const SizedBox(height: AsodyaSpacing.xxl),
+        _buildPersonalDetailsSection(context, colors),
+        const SizedBox(height: AsodyaSpacing.xxl),
+        _buildAddressRegionSection(context, colors),
+        const SizedBox(height: AsodyaSpacing.xxl),
+        _buildPreferencesSection(context, colors),
+        const SizedBox(height: AsodyaSpacing.xxl),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Wrap(
+            spacing: AsodyaSpacing.md,
+            runSpacing: AsodyaSpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              AsodyaButton(
+                key: const ValueKey<String>('account_save_button'),
+                label: 'Save Changes',
+                variant: AsodyaButtonVariant.primary,
+                loading: widget.isSaving,
+                leading: AsodyaIcon(
+                  AsodyaIcons.save,
+                  size: 16,
+                  color: colors.onBrandPurple,
+                ),
+                onPressed:
+                    (_isDirty && _fieldErrors.isEmpty && !widget.isSaving)
+                    ? savePendingChanges
+                    : null,
               ),
-              onPressed:
-                  (_isDirty && _fieldErrors.isEmpty && !widget.isSaving)
-                  ? savePendingChanges
-                  : null,
-            ),
-            AsodyaButton(
-              key: const ValueKey<String>('account_discard_button'),
-              label: 'Discard',
-              variant: AsodyaButtonVariant.secondary,
-              onPressed: (_isDirty && !widget.isSaving)
-                  ? discardPendingChanges
-                  : null,
-            ),
-          ],
+              AsodyaButton(
+                key: const ValueKey<String>('account_discard_button'),
+                label: 'Discard',
+                variant: AsodyaButtonVariant.ghost,
+                onPressed: (_isDirty && !widget.isSaving)
+                    ? discardPendingChanges
+                    : null,
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -425,7 +393,7 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
                 key: const ValueKey<String>('account_dirty_save_button'),
                 label: 'Save Changes',
                 size: AsodyaButtonSize.small,
-                variant: AsodyaButtonVariant.primary,
+                variant: AsodyaButtonVariant.secondary,
                 loading: widget.isSaving,
                 onPressed: (!hasErrors && !widget.isSaving)
                     ? savePendingChanges
@@ -438,7 +406,7 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
     );
   }
 
-  Widget _buildIdentitySummaryCard(
+  Widget _buildIdentitySummarySection(
     BuildContext context,
     AsodyaColorTokens colors,
   ) {
@@ -446,11 +414,24 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
     final UserProfile profile = widget.profile;
     final bool isAdmin = profile.accessLevel == 1;
 
-    return AsodyaCard(
+    return AsodyaCanvasSection(
       key: const ValueKey<String>('account_identity_card'),
-      accentEdge: AsodyaAccentEdge.top,
-      accentColor: colors.brandPurple,
-      maxWidth: AsodyaSpacing.formMaxWidth,
+      title: 'Identity Summary',
+      lead: 'Your unified Asodya account identity and sign-in metadata.',
+      showTopDivider: false,
+      maxWidth: 640,
+      trailing: AsodyaButton(
+        key: const ValueKey<String>('account_manage_avatar_button'),
+        label: 'Manage Shared Avatar',
+        size: AsodyaButtonSize.small,
+        variant: AsodyaButtonVariant.secondary,
+        leading: AsodyaIcon(
+          AsodyaIcons.camera,
+          size: 14,
+          color: colors.inkPrimary,
+        ),
+        onPressed: widget.onNavigateToAvatar,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -560,50 +541,28 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
             label: 'Last sign-in',
             value: ProfilePortalHandler.formatIsoTimestamp(profile.lastLogin),
           ),
-          const SizedBox(height: AsodyaSpacing.lg),
-          AsodyaButton(
-            key: const ValueKey<String>('account_manage_avatar_button'),
-            label: 'Manage Shared Avatar',
-            size: AsodyaButtonSize.small,
-            variant: AsodyaButtonVariant.secondary,
-            leading: AsodyaIcon(
-              AsodyaIcons.camera,
-              size: 14,
-              color: colors.inkPrimary,
-            ),
-            onPressed: widget.onNavigateToAvatar,
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildPersonalDetailsCard(
+  Widget _buildPersonalDetailsSection(
     BuildContext context,
     AsodyaColorTokens colors,
   ) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
     final int bioLength = _bioController.text.runes.length;
 
-    return AsodyaCard(
+    return AsodyaCanvasSection(
       key: const ValueKey<String>('account_personal_card'),
-      accentEdge: AsodyaAccentEdge.left,
-      accentColor: colors.brandPurple,
-      maxWidth: AsodyaSpacing.formMaxWidth,
+      title: 'Personal Details',
+      lead:
+          'Update your name, contact phone, and short bio shown across Asodya.',
+      showTopDivider: true,
+      maxWidth: 640,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text(
-            'Personal Details',
-            style: textTheme.titleMedium?.copyWith(color: colors.inkPrimary),
-          ),
-          const SizedBox(height: AsodyaSpacing.xs),
-          Text(
-            'Update your name, contact phone, and short bio shown across Asodya.',
-            style: textTheme.bodySmall?.copyWith(color: colors.inkMuted),
-          ),
-          const SizedBox(height: AsodyaSpacing.lg),
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints box) {
               final bool sideBySide = box.maxWidth >= 380;
@@ -666,31 +625,20 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
     );
   }
 
-  Widget _buildAddressRegionCard(
+  Widget _buildAddressRegionSection(
     BuildContext context,
     AsodyaColorTokens colors,
   ) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
-    return AsodyaCard(
+    return AsodyaCanvasSection(
       key: const ValueKey<String>('account_address_card'),
-      accentEdge: AsodyaAccentEdge.left,
-      accentColor: colors.brandCyan,
-      maxWidth: AsodyaSpacing.formMaxWidth,
+      title: 'Address and Region',
+      lead: 'Optional address fields stored in your unified profile record.',
+      showTopDivider: true,
+      maxWidth: 640,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text(
-            'Address and Region',
-            style: textTheme.titleMedium?.copyWith(color: colors.inkPrimary),
-          ),
-          const SizedBox(height: AsodyaSpacing.xs),
-          Text(
-            'Optional address fields stored in your unified profile record.',
-            style: textTheme.bodySmall?.copyWith(color: colors.inkMuted),
-          ),
-          const SizedBox(height: AsodyaSpacing.lg),
           _buildTextField(
             fieldKey: const ValueKey<String>('field_address_line'),
             label: 'Address line',
@@ -778,31 +726,23 @@ class ProfileAccountSectionState extends State<ProfileAccountSection> {
     );
   }
 
-  Widget _buildPreferencesCard(
+  Widget _buildPreferencesSection(
     BuildContext context,
     AsodyaColorTokens colors,
   ) {
     final TextTheme textTheme = Theme.of(context).textTheme;
 
-    return AsodyaCard(
+    return AsodyaCanvasSection(
       key: const ValueKey<String>('account_preferences_card'),
-      accentEdge: AsodyaAccentEdge.left,
-      accentColor: colors.brandGreen,
-      maxWidth: AsodyaSpacing.formMaxWidth,
+      title: 'Preferences',
+      lead:
+          'Sync language, timezone, theme mode, and 3D presentation across Asodya.',
+      showTopDivider: true,
+      maxWidth: 640,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text(
-            'Preferences',
-            style: textTheme.titleMedium?.copyWith(color: colors.inkPrimary),
-          ),
-          const SizedBox(height: AsodyaSpacing.xs),
-          Text(
-            'Sync language, timezone, theme mode, and 3D presentation across Asodya.',
-            style: textTheme.bodySmall?.copyWith(color: colors.inkMuted),
-          ),
-          const SizedBox(height: AsodyaSpacing.lg),
           _buildTextField(
             fieldKey: const ValueKey<String>('field_timezone'),
             label: 'Timezone',
@@ -1043,12 +983,6 @@ class _ThemeModeOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final AsodyaColorTokens colors = AsodyaThemeExtension.of(context).colors;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final BorderRadius radius = selected
-        ? AsodyaRadius.forAccentEdge(
-            AsodyaAccentEdge.bottom,
-            baseRadius: AsodyaRadius.control,
-          )
-        : AsodyaRadius.controlBorder;
 
     return Semantics(
       button: true,
@@ -1056,64 +990,39 @@ class _ThemeModeOption extends StatelessWidget {
       label: '$label theme mode',
       child: Material(
         color: selected ? colors.surfaceL2 : colors.surfaceL1,
-        borderRadius: radius,
+        borderRadius: AsodyaRadius.controlBorder,
         child: InkWell(
           onTap: onTap,
-          borderRadius: radius,
+          borderRadius: AsodyaRadius.controlBorder,
           child: Container(
             constraints: const BoxConstraints(minWidth: 96),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AsodyaSpacing.md,
+              vertical: AsodyaSpacing.sm,
+            ),
             decoration: BoxDecoration(
-              borderRadius: radius,
+              borderRadius: AsodyaRadius.controlBorder,
               border: Border.all(
                 color: selected ? colors.brandPurple : colors.border,
               ),
             ),
-            child: ClipRRect(
-              borderRadius: radius,
-              child: Stack(
-                children: <Widget>[
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      AsodyaSpacing.md,
-                      AsodyaSpacing.sm,
-                      AsodyaSpacing.md,
-                      selected ? AsodyaSpacing.sm + 3 : AsodyaSpacing.sm,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        AsodyaIcon(
-                          icon,
-                          size: 15,
-                          color: selected
-                              ? colors.brandPurple
-                              : colors.inkMuted,
-                        ),
-                        const SizedBox(width: AsodyaSpacing.xs),
-                        Text(
-                          label,
-                          style: textTheme.labelMedium?.copyWith(
-                            color: selected
-                                ? colors.inkPrimary
-                                : colors.inkMuted,
-                            fontWeight: selected
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                AsodyaIcon(
+                  icon,
+                  size: 15,
+                  color: selected ? colors.brandPurple : colors.inkMuted,
+                ),
+                const SizedBox(width: AsodyaSpacing.xs),
+                Text(
+                  label,
+                  style: textTheme.labelMedium?.copyWith(
+                    color: selected ? colors.inkPrimary : colors.inkMuted,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   ),
-                  if (selected)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: 3,
-                      child: ColoredBox(color: colors.brandPurple),
-                    ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
