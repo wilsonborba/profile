@@ -460,5 +460,41 @@ void main() {
       expect(logoutRes.isSuccess, isTrue);
       expect(cookies.containsKey('csrf'), isFalse);
     });
+
+    test('default ProfileSettings.appContextKey builds encrypted app_context query param', () async {
+      const ProfileSettings defaultSettings = ProfileSettings(
+        developmentMode: false,
+      );
+      expect(defaultSettings.appContextKey, isNotEmpty);
+
+      final AuthSessionClient auth = AuthSessionClient(
+        gateway: GatewayHttpClient(
+          client: MockClient((http.Request _) async => http.Response('', 500)),
+          settings: defaultSettings,
+        ),
+        platform: ProfileBrowserPlatform(
+          readCookie: (_) => null,
+          deleteCookie: (_) {},
+          currentOrigin: () => 'https://profile.asodya.com',
+          currentUri: () => Uri.parse('https://profile.asodya.com/'),
+          redirectTo: (Uri _, {bool replace = true}) async {},
+          replaceHistoryPath: (_) {},
+          aesCbcEncrypt: (Uint8List key, Uint8List iv, Uint8List data) async {
+            expect(key.length, 16);
+            return Uint8List.fromList(data);
+          },
+        ),
+        settings: defaultSettings,
+      );
+
+      final Uri loginUri = await auth.buildLoginUri();
+      expect(loginUri.origin, 'https://auth.asodya.com');
+      expect(loginUri.path, '/login');
+      final String? encryptedContext =
+          loginUri.queryParameters[ProfileSettings.appContextParam];
+      expect(encryptedContext, isNotNull);
+      expect(encryptedContext, isNotEmpty);
+      expect(base64Url.decode(encryptedContext!).first, 0x80);
+    });
   });
 }
