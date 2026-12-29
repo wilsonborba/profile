@@ -51,6 +51,16 @@ class ProfileController extends ChangeNotifier {
 
   static const String languageStorageKey = 'profile.ui.language';
   static const String themeStorageKey = 'profile.ui.theme';
+  static const String sectionStorageKey = 'profile.ui.last_section';
+
+  /// Reads the last active portal section id saved in browser storage, or null.
+  String? readSavedSectionId() => _browserPlatform.readStorage(sectionStorageKey);
+
+  /// Persists the active portal section id to localStorage and syncs the URL path.
+  void persistSection(String sectionId, String route) {
+    _browserPlatform.writeStorage(sectionStorageKey, sectionId);
+    _browserPlatform.replaceHistoryPath(route);
+  }
 
   /// Wires the full production DDD stack (DAL + repositories + controller).
   factory ProfileController.create({
@@ -506,6 +516,7 @@ class ProfileController extends ChangeNotifier {
         module: 'profile_controller',
       );
     } finally {
+      _browserPlatform.writeStorage(sectionStorageKey, '');
       _profile = null;
       _legalStatus = null;
       _session = const AuthSessionState.unauthenticated();
