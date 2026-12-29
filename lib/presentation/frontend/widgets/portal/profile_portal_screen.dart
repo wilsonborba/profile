@@ -223,6 +223,7 @@ class _ProfilePortalScreenState extends State<ProfilePortalScreen> {
     }
 
     _handler.clearMessages();
+    widget.controller.persistSection(target.id, target.route);
     setState(() {
       _activeSection = target;
     });

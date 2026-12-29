@@ -75,6 +75,13 @@ class _ProfileBootstrapScreenState extends State<ProfileBootstrapScreen> {
     if (path.endsWith('/legal')) {
       return ProfileSection.legal;
     }
+    if (path.endsWith('/account')) {
+      return ProfileSection.account;
+    }
+    final String? saved = widget.controller.readSavedSectionId();
+    if (saved != null && saved.isNotEmpty) {
+      return ProfileSection.fromId(saved);
+    }
     return ProfileSection.account;
   }
 
